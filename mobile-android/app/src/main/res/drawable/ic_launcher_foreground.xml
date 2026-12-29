@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Minimalist Mountain / Trail Peaks -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M24,68 L44,36 L57,55 L65,44 L84,68 Z" />
+
+    <!-- Subtle Emerald Trail Accent Shadow on right slope -->
+    <path
+        android:fillColor="#FF2DD4BF"
+        android:fillAlpha="0.35"
+        android:pathData="M44,36 L57,55 L52,68 L36,68 Z" />
+
+    <!-- Heartbeat / Pulse ECG Line below peaks -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M22,74 L39,74 L44,64 L50,82 L56,69 L61,74 L86,74"
+        android:strokeColor="#FF2DD4BF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="4" />
+
+</vector>

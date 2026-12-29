@@ -1,0 +1,559 @@
+package com.zulfikar.coachapp.ui.screens
+
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.DirectionsRun
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.RateReview
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Slider
+import androidx.compose.runtime.mutableFloatStateOf
+import kotlin.math.roundToInt
+import com.zulfikar.coachapp.ui.theme.CoachGreenContainer
+import com.zulfikar.coachapp.ui.theme.CoachOnGreenContainer
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.zulfikar.coachapp.data.remote.ActivityListItemDto
+import com.zulfikar.coachapp.data.remote.ActivityUpdateRequest
+import com.zulfikar.coachapp.data.remote.GearDto
+import com.zulfikar.coachapp.ui.MainUiState
+import com.zulfikar.coachapp.ui.components.CoachCard
+import com.zulfikar.coachapp.ui.components.EmptyStateCard
+import com.zulfikar.coachapp.ui.components.LoadingStateColumn
+import com.zulfikar.coachapp.ui.components.SportBadge
+import com.zulfikar.coachapp.ui.theme.CoachOnRedContainer
+import com.zulfikar.coachapp.ui.theme.CoachRedContainer
+import java.util.Locale
+
+private val HISTORY_FILTERS = listOf(
+    "Semua" to null,
+    "Lari" to "run",
+    "Trail" to "trail_run",
+    "Mendaki" to "hike",
+    "Bersepeda" to "cycling",
+    "Jalan" to "walk",
+    "Berenang" to "swim",
+    "Kekuatan" to "strength"
+)
+
+private val EDIT_SPORT_TYPES = listOf("run", "trail_run", "hike", "cycling", "walk", "swim", "strength", "futsal")
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun HistoryScreen(
+    uiState: MainUiState,
+    onRefresh: () -> Unit,
+    onUpdateActivity: (Int, ActivityUpdateRequest) -> Unit,
+    onDebriefActivity: (Int, Int?, String) -> Unit = { _, _, _ -> },
+    onShareActivity: (ActivityListItemDto) -> Unit = {}
+) {
+    var editingActivity by remember { mutableStateOf<ActivityListItemDto?>(null) }
+    var debriefActivity by remember { mutableStateOf<ActivityListItemDto?>(null) }
+    val gears = uiState.gears.ifEmpty { uiState.dashboard?.gears.orEmpty() }
+    var selectedFilterLabel by rememberSaveable { mutableStateOf("Semua") }
+    val selectedSportType = HISTORY_FILTERS.firstOrNull { it.first == selectedFilterLabel }?.second
+    val filteredActivities = if (selectedSportType == null) {
+        uiState.activities
+    } else {
+        uiState.activities.filter { it.sportType == selectedSportType }
+    }
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Column {
+                        Text("Riwayat Aktivitas", fontWeight = FontWeight.Bold)
+                        Text(
+                            text = "${filteredActivities.size} aktivitas${if (selectedFilterLabel != "Semua") " · $selectedFilterLabel" else " terbaru"}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                },
+                actions = {
+                    IconButton(onClick = onRefresh, enabled = !uiState.isLoadingActivities) {
+                        Icon(Icons.Default.Refresh, contentDescription = "Refresh")
+                    }
+                }
+            )
+        }
+    ) { innerPadding ->
+        if (uiState.isLoadingActivities && uiState.activities.isEmpty()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
+                contentAlignment = Alignment.Center
+            ) {
+                LoadingStateColumn("Memuat riwayat aktivitas...")
+            }
+            return@Scaffold
+        }
+
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            item(key = "history_filter_chips") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    HISTORY_FILTERS.forEach { (label, _) ->
+                        FilterChip(
+                            selected = selectedFilterLabel == label,
+                            onClick = { selectedFilterLabel = label },
+                            label = { Text(label) }
+                        )
+                    }
+                }
+            }
+
+            if (!uiState.activitiesError.isNullOrBlank()) {
+                item(key = "history_error") {
+                    ErrorBanner(message = uiState.activitiesError)
+                }
+            }
+
+            if (filteredActivities.isEmpty() && uiState.activitiesError.isNullOrBlank()) {
+                item(key = "history_empty") {
+                    EmptyStateCard(
+                        title = if (selectedFilterLabel == "Semua") "Belum ada aktivitas" else "Tidak ada aktivitas $selectedFilterLabel",
+                        subtitle = "Coba impor file .gpx, .tcx, atau .csv di tab Import."
+                    )
+                }
+            } else {
+                items(filteredActivities, key = { "activity_${it.id}" }) { activity ->
+                    HistoryActivityCard(
+                        activity = activity,
+                        onEdit = { editingActivity = activity },
+                        onDebrief = { debriefActivity = activity },
+                        onShare = { onShareActivity(activity) }
+                    )
+                }
+            }
+        }
+    }
+
+    debriefActivity?.let { target ->
+        DebriefActivityDialog(
+            activity = target,
+            isSubmitting = uiState.isSubmittingDebrief,
+            onDismiss = { debriefActivity = null },
+            onSave = { rpe, notes ->
+                onDebriefActivity(target.id, rpe, notes)
+                debriefActivity = null
+            }
+        )
+    }
+
+    editingActivity?.let { target ->
+        EditActivityDialog(
+            activity = target,
+            gears = gears,
+            onDismiss = { editingActivity = null },
+            onSave = { req ->
+                onUpdateActivity(target.id, req)
+                editingActivity = null
+            }
+        )
+    }
+}
+
+@Composable
+private fun HistoryActivityCard(
+    activity: ActivityListItemDto,
+    onEdit: () -> Unit,
+    onDebrief: () -> Unit,
+    onShare: () -> Unit
+) {
+    CoachCard {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top
+            ) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        text = activity.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        SportBadge(sportType = activity.sportType)
+                        Text(
+                            text = formatActivityDate(activity.activityDate),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (activity.fastStartWarning) {
+                        Surface(
+                            color = CoachRedContainer,
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    Icons.Default.Warning,
+                                    contentDescription = null,
+                                    tint = CoachOnRedContainer,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = "Fast Start",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = CoachOnRedContainer
+                                )
+                            }
+                        }
+                    }
+                    IconButton(onClick = onShare, modifier = Modifier.size(32.dp)) {
+                        Icon(
+                            Icons.Default.Share,
+                            contentDescription = "Share aktivitas",
+                            modifier = Modifier.size(18.dp),
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                    IconButton(onClick = onEdit, modifier = Modifier.size(32.dp)) {
+                        Icon(
+                            Icons.Default.Edit,
+                            contentDescription = "Edit aktivitas",
+                            modifier = Modifier.size(18.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                HistoryMetric("Jarak", String.format(Locale.US, "%.2f km", activity.distanceKm))
+                HistoryMetric("Durasi", formatDuration(activity.durationSec))
+                HistoryMetric("Pace", formatPace(activity.avgPaceSecPerKm))
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                HistoryMetric(
+                    "Elevasi",
+                    activity.elevationGainM?.let { String.format(Locale.US, "%.0f m", it) } ?: "-"
+                )
+                HistoryMetric(
+                    "Avg / Max HR",
+                    when {
+                        activity.avgHr != null && activity.maxHr != null -> "${activity.avgHr}/${activity.maxHr}"
+                        activity.avgHr != null -> "${activity.avgHr}"
+                        else -> "-"
+                    }
+                )
+                HistoryMetric(
+                    "2 km HR",
+                    activity.first2kmAvgHr?.let { "$it bpm" } ?: "-"
+                )
+            }
+
+            activity.gear?.let { gear ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.DirectionsRun,
+                        contentDescription = null,
+                        modifier = Modifier.size(14.dp),
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = gear.name,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+            }
+
+            activity.targetVsActual?.let { tva ->
+                val parts = listOfNotNull(
+                    tva.targetDistanceKm?.let { "Target %.1f→%.1f km".format(Locale.US, it, tva.actualDistanceKm ?: activity.distanceKm) },
+                    tva.targetHrMax?.let { maxHr -> "HR ≤$maxHr vs ${tva.actualAvgHr ?: "-"}" }
+                ).joinToString(" · ")
+                if (parts.isNotBlank()) {
+                    Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            text = "Target vs Realisasi: $parts",
+                            style = MaterialTheme.typography.labelSmall,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
+                        )
+                    }
+                }
+            }
+
+            if (!activity.debriefAiSummary.isNullOrBlank()) {
+                Surface(color = CoachGreenContainer, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        text = "Coach Debrief: ${activity.debriefAiSummary}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = CoachOnGreenContainer,
+                        modifier = Modifier.padding(10.dp)
+                    )
+                }
+            }
+
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                OutlinedButton(onClick = onDebrief) {
+                    Icon(Icons.Default.RateReview, contentDescription = null, modifier = Modifier.size(15.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(if (activity.debriefAiSummary.isNullOrBlank()) "Debrief" else "Update Debrief", style = MaterialTheme.typography.labelSmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DebriefActivityDialog(
+    activity: ActivityListItemDto,
+    isSubmitting: Boolean,
+    onDismiss: () -> Unit,
+    onSave: (Int, String) -> Unit
+) {
+    var rpe by remember { mutableFloatStateOf((activity.rpe ?: 6).toFloat()) }
+    var notes by remember { mutableStateOf(activity.debriefNotes ?: "") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Debrief · ${activity.title}", fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("RPE: ${rpe.roundToInt()} / 10", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                Slider(value = rpe, onValueChange = { rpe = it }, valueRange = 1f..10f, steps = 8)
+                OutlinedTextField(
+                    value = notes,
+                    onValueChange = { notes = it },
+                    label = { Text("Catatan singkat sesi") },
+                    placeholder = { Text("Misal: napas enak, betis kanan agak tegang di km 8") },
+                    minLines = 2,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                enabled = notes.isNotBlank() && !isSubmitting,
+                onClick = { onSave(rpe.roundToInt(), notes.trim()) }
+            ) {
+                Text(if (isSubmitting) "Menganalisis..." else "Kirim Debrief")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Batal") }
+        }
+    )
+}
+
+@Composable
+private fun HistoryMetric(label: String, value: String) {
+    Column {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.SemiBold
+        )
+    }
+}
+
+private fun formatDuration(totalSeconds: Int): String {
+    if (totalSeconds <= 0) return "-"
+    val hours = totalSeconds / 3600
+    val minutes = (totalSeconds % 3600) / 60
+    val seconds = totalSeconds % 60
+    return if (hours > 0) {
+        String.format(Locale.US, "%d:%02d:%02d", hours, minutes, seconds)
+    } else {
+        String.format(Locale.US, "%02d:%02d", minutes, seconds)
+    }
+}
+
+private fun formatPace(paceSecPerKm: Int?): String {
+    if (paceSecPerKm == null || paceSecPerKm <= 0) return "-"
+    val min = paceSecPerKm / 60
+    val sec = paceSecPerKm % 60
+    return String.format(Locale.US, "%d:%02d/km", min, sec)
+}
+
+private fun formatActivityDate(isoDate: String?): String {
+    if (isoDate.isNullOrBlank()) return "-"
+    return isoDate.replace('T', ' ').removeSuffix("Z").take(16)
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun EditActivityDialog(
+    activity: ActivityListItemDto,
+    gears: List<GearDto>,
+    onDismiss: () -> Unit,
+    onSave: (ActivityUpdateRequest) -> Unit
+) {
+    var title by remember { mutableStateOf(activity.title) }
+    var sportType by remember { mutableStateOf(activity.sportType) }
+    var sportExpanded by remember { mutableStateOf(false) }
+    var distanceKm by remember { mutableStateOf(activity.distanceKm.toString()) }
+    var durationSec by remember { mutableStateOf(activity.durationSec.toString()) }
+    var elevationM by remember { mutableStateOf(activity.elevationGainM?.toString() ?: "") }
+    var avgHr by remember { mutableStateOf(activity.avgHr?.toString() ?: "") }
+    var selectedGearId by remember { mutableStateOf(activity.gear?.id) }
+    var gearExpanded by remember { mutableStateOf(false) }
+    var notes by remember { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Edit Aktivitas", fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Judul") }, singleLine = true)
+                ExposedDropdownMenuBox(expanded = sportExpanded, onExpandedChange = { sportExpanded = !sportExpanded }) {
+                    OutlinedTextField(
+                        value = sportType,
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Kategori") },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = sportExpanded) },
+                        modifier = Modifier
+                            .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
+                            .fillMaxWidth()
+                    )
+                    ExposedDropdownMenu(expanded = sportExpanded, onDismissRequest = { sportExpanded = false }) {
+                        EDIT_SPORT_TYPES.forEach { t ->
+                            DropdownMenuItem(text = { Text(t) }, onClick = { sportType = t; sportExpanded = false })
+                        }
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(value = distanceKm, onValueChange = { distanceKm = it }, label = { Text("Jarak km") }, singleLine = true, modifier = Modifier.weight(1f))
+                    OutlinedTextField(value = durationSec, onValueChange = { durationSec = it }, label = { Text("Durasi dtk") }, singleLine = true, modifier = Modifier.weight(1f))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(value = elevationM, onValueChange = { elevationM = it }, label = { Text("Elev m") }, singleLine = true, modifier = Modifier.weight(1f))
+                    OutlinedTextField(value = avgHr, onValueChange = { avgHr = it }, label = { Text("Avg HR") }, singleLine = true, modifier = Modifier.weight(1f))
+                }
+                val gearLabel = gears.firstOrNull { it.id == selectedGearId }?.name ?: "Tanpa gear"
+                ExposedDropdownMenuBox(expanded = gearExpanded, onExpandedChange = { gearExpanded = !gearExpanded }) {
+                    OutlinedTextField(
+                        value = gearLabel,
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Gear") },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = gearExpanded) },
+                        modifier = Modifier
+                            .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
+                            .fillMaxWidth()
+                    )
+                    ExposedDropdownMenu(expanded = gearExpanded, onDismissRequest = { gearExpanded = false }) {
+                        DropdownMenuItem(text = { Text("Tanpa gear") }, onClick = { selectedGearId = null; gearExpanded = false })
+                        gears.forEach { g ->
+                            DropdownMenuItem(text = { Text(g.name) }, onClick = { selectedGearId = g.id; gearExpanded = false })
+                        }
+                    }
+                }
+                OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text("Catatan (opsional)") }, singleLine = true)
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    onSave(
+                        ActivityUpdateRequest(
+                            title = title.trim().ifBlank { activity.title },
+                            sportType = sportType,
+                            distanceKm = distanceKm.replace(',', '.').toDoubleOrNull(),
+                            durationSec = durationSec.toIntOrNull(),
+                            elevationGainM = elevationM.replace(',', '.').toDoubleOrNull(),
+                            avgHr = avgHr.toIntOrNull(),
+                            gearId = selectedGearId,
+                            notes = notes.ifBlank { null }
+                        )
+                    )
+                },
+                enabled = title.isNotBlank()
+            ) {
+                Text("Simpan")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Batal") }
+        }
+    )
+}
