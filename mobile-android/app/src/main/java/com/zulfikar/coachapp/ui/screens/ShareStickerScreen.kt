@@ -856,11 +856,11 @@ private fun drawElevationSparkline(
         val linePath = android.graphics.Path()
         val fillPath = android.graphics.Path()
         eles.forEachIndexed { idx, ele ->
-            val x = elevRect.left + (idx.toFloat() / (eles.size - 1).coerceAtLeast(1)) * elevRect.width()
+            val plotLeft = elevRect.left + 62f; val plotW = (elevRect.right - plotLeft).coerceAtLeast(1f); val x = plotLeft + (idx.toFloat() / (eles.size - 1).coerceAtLeast(1)) * plotW
             val y = elevRect.bottom - ePadY - (((ele - minEle) / eleRange).toFloat() * eUsableH)
             if (idx == 0) {
                 linePath.moveTo(x, y)
-                fillPath.moveTo(x, elevRect.bottom)
+                fillPath.moveTo(plotLeft, elevRect.bottom)
                 fillPath.lineTo(x, y)
             } else {
                 linePath.lineTo(x, y)
@@ -887,10 +887,10 @@ private fun drawElevationSparkline(
         val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = android.graphics.Color.argb(185, 255, 255, 255)
             textSize = 22f
-            textAlign = Paint.Align.LEFT
+            textAlign = Paint.Align.RIGHT
         }
-        canvas.drawText("${maxEle.toInt()}m", elevRect.left + 4f, elevRect.top + 22f, labelPaint)
-        canvas.drawText("${minEle.toInt()}m", elevRect.left + 4f, elevRect.bottom - 4f, labelPaint)
+        canvas.drawText("${maxEle.toInt()}m", elevRect.left + 52f, elevRect.top + 22f, labelPaint)
+        canvas.drawText("${minEle.toInt()}m", elevRect.left + 52f, elevRect.bottom - 4f, labelPaint)
     }
 }
 
