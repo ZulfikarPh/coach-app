@@ -36,7 +36,10 @@ import com.zulfikar.coachapp.data.remote.HealthSyncRequest
 import com.zulfikar.coachapp.data.remote.HealthSyncResponse
 import com.zulfikar.coachapp.data.remote.ImportActivityResponse
 import com.zulfikar.coachapp.data.remote.LoginRequest
+import com.zulfikar.coachapp.data.remote.AthleteProfileResponse
+import com.zulfikar.coachapp.data.remote.AthleteProfileUpdateRequest
 import com.zulfikar.coachapp.data.remote.LoginResponse
+import com.zulfikar.coachapp.data.remote.RegisterRequest
 import com.zulfikar.coachapp.data.remote.MessageResponse
 import com.zulfikar.coachapp.data.remote.RacePlanResponse
 import com.zulfikar.coachapp.data.remote.RetrofitClient
@@ -84,6 +87,40 @@ class CoachRepository(
         cachedToken = response.token
         prefs.saveSession(token = response.token, baseUrl = normalizedUrl)
         response
+    }
+
+    suspend fun register(
+        baseUrl: String,
+        name: String,
+        email: String,
+        password: String,
+        passwordConfirmation: String
+    ): Result<LoginResponse> = runApiCall {
+        val normalizedUrl = SessionPreferences.normalizeBaseUrl(baseUrl)
+        val response = apiFor(normalizedUrl, token = null).register(
+            RegisterRequest(
+                name = name.trim(),
+                email = email.trim(),
+                password = password,
+                passwordConfirmation = passwordConfirmation,
+                deviceName = "infinix-note-50-pro"
+            )
+        )
+        cachedToken = response.token
+        prefs.saveSession(token = response.token, baseUrl = normalizedUrl)
+        response
+    }
+
+    suspend fun fetchProfile(): Result<AthleteProfileResponse> = runApiCall {
+        val session = prefs.getSession()
+        apiFor(session.baseUrl, session.token).getProfile()
+    }
+
+    suspend fun updateProfile(
+        request: AthleteProfileUpdateRequest
+    ): Result<AthleteProfileResponse> = runApiCall {
+        val session = prefs.getSession()
+        apiFor(session.baseUrl, session.token).updateProfile(request)
     }
 
     suspend fun logout(): Result<Unit> = runApiCall {
@@ -228,6 +265,28 @@ class CoachRepository(
         val filePart = withContext(Dispatchers.IO) { buildFilePart(fileUri) }
         apiFor(session.baseUrl, session.token).uploadGoalGpx(goalId, filePart)
     }
+    suspend fun downloadGoalGpx(goalId: Int, displayName: String?): Result<com.zulfikar.coachapp.data.gpx.GpxRouteData?> = runApiCall {
+        val session = prefs.getSession()
+        val body = apiFor(session.baseUrl, session.token).downloadGoalGpx(goalId)
+        withContext(Dispatchers.IO) {
+            val dir = java.io.File(context.filesDir, "gpx_cache").apply { if (!exists()) mkdirs() }
+            val tempFile = java.io.File(dir, "goal_download_tmp.gpx")
+            body.byteStream().use { input ->
+                tempFile.outputStream().use { output -> input.copyTo(output) }
+            }
+            val savedUri = com.zulfikar.coachapp.data.gpx.GpxCacheManager.saveGoalGpx(
+                context,
+                Uri.fromFile(tempFile),
+                displayName
+            )
+            tempFile.delete()
+            if (savedUri == null) {
+                throw IOException("Gagal menyimpan file GPX ke cache lokal.")
+            }
+            com.zulfikar.coachapp.data.gpx.GpxCacheManager.loadGoalGpx(context)
+                ?: throw IOException("File GPX terunduh (${tempFile.length()} bytes) tapi gagal di-parse.")
+        }
+    }
 
     suspend fun uploadScheduleGpx(scheduleId: Int, fileUri: Uri): Result<ScheduleGpxUploadResponse> = runApiCall {
         val session = prefs.getSession()
@@ -323,3 +382,4 @@ class CoachRepository(
         }
     }
 }
+

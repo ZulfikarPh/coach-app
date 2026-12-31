@@ -1,5 +1,14 @@
 package com.zulfikar.coachapp.ui.screens
 
+import com.zulfikar.coachapp.ui.theme.AthleticBackground
+import com.zulfikar.coachapp.ui.theme.AthleticLime
+import com.zulfikar.coachapp.ui.theme.AthleticOutline
+import com.zulfikar.coachapp.ui.theme.AthleticSurface
+import com.zulfikar.coachapp.ui.theme.AthleticSurfaceElevated
+import com.zulfikar.coachapp.ui.theme.AthleticTextPrimary
+import com.zulfikar.coachapp.ui.theme.AthleticTextSecondary
+import androidx.compose.material3.TopAppBarDefaults
+
 import android.net.Uri
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
@@ -76,8 +85,11 @@ fun LogScreen(
 
     if (showImport) {
         Scaffold(
-            topBar = {
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
                 TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background, titleContentColor = MaterialTheme.colorScheme.onSurface, navigationIconContentColor = MaterialTheme.colorScheme.onSurface, actionIconContentColor = MaterialTheme.colorScheme.onSurface),
+                
                     title = { Text("Import Aktivitas", fontWeight = FontWeight.Bold) },
                     navigationIcon = {
                         IconButton(onClick = { showImport = false }) {
@@ -99,8 +111,11 @@ fun LogScreen(
     }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background, titleContentColor = MaterialTheme.colorScheme.onSurface, navigationIconContentColor = MaterialTheme.colorScheme.onSurface, actionIconContentColor = MaterialTheme.colorScheme.onSurface),
+                
                 title = { Text("Log", fontWeight = FontWeight.Bold) },
                 actions = {
                     TextButton(onClick = { showImport = true }) {
@@ -162,7 +177,7 @@ private fun StatsSubTab(uiState: MainUiState, onShareWeeklyRecap: () -> Unit) {
         day to uiState.activities.filter { it.activityDate?.startsWith(d) == true }.sumOf { it.distanceKm }
     }
     val maxKm = (dailyTotals.maxOfOrNull { it.second } ?: 1.0).coerceAtLeast(1.0)
-    val barColor = MaterialTheme.colorScheme.primary
+    val barColor = AthleticLime
     val trackColor = MaterialTheme.colorScheme.surfaceVariant
 
     LazyColumn(
@@ -175,7 +190,7 @@ private fun StatsSubTab(uiState: MainUiState, onShareWeeklyRecap: () -> Unit) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text("Volume 7 Hari", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                        Text(String.format(Locale.US, "%.2f km", dailyTotals.sumOf { it.second }), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                        Text(String.format(Locale.US, "%.2f km", dailyTotals.sumOf { it.second }), color = AthleticLime, fontWeight = FontWeight.Bold)
                     }
                     Canvas(Modifier.fillMaxWidth().height(90.dp)) {
                         val slot = size.width / dailyTotals.size
@@ -236,7 +251,7 @@ private fun LogMetricCard(title: String, value: String, subtitle: String, icon: 
     CoachCard(modifier = modifier) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Icon(icon, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
+                Icon(icon, null, Modifier.size(16.dp), tint = AthleticLime)
                 Text(title, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)

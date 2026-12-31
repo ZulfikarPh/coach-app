@@ -1,4 +1,13 @@
-package com.zulfikar.coachapp.ui.screens
+﻿package com.zulfikar.coachapp.ui.screens
+
+import com.zulfikar.coachapp.ui.theme.AthleticBackground
+import com.zulfikar.coachapp.ui.theme.AthleticLime
+import com.zulfikar.coachapp.ui.theme.AthleticOutline
+import com.zulfikar.coachapp.ui.theme.AthleticSurface
+import com.zulfikar.coachapp.ui.theme.AthleticSurfaceElevated
+import com.zulfikar.coachapp.ui.theme.AthleticTextPrimary
+import com.zulfikar.coachapp.ui.theme.AthleticTextSecondary
+import androidx.compose.material3.TopAppBarDefaults
 
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -111,8 +120,11 @@ fun PlanScreen(
     val weekDays = (0..6).map { monday.plusDays(it.toLong()) }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background, titleContentColor = MaterialTheme.colorScheme.onSurface, navigationIconContentColor = MaterialTheme.colorScheme.onSurface, actionIconContentColor = MaterialTheme.colorScheme.onSurface),
+                
                 title = { Text("Plan", fontWeight = FontWeight.Bold) },
                 actions = {
                     IconButton(onClick = onRefresh, enabled = !uiState.isLoadingDashboard) {
@@ -124,7 +136,7 @@ fun PlanScreen(
         floatingActionButton = {
             FloatingActionButton(
                 onClick = { showAdd = true },
-                containerColor = CoachGreenPrimary,
+                containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = Color.White
             ) {
                 Icon(Icons.Default.Add, contentDescription = "Tambah Jadwal")
@@ -174,7 +186,7 @@ fun PlanScreen(
                                 val dotColor = when (sessionForDay?.status) {
                                     "completed" -> Color(0xFF10B981)
                                     "skipped" -> Color(0xFF94A3B8)
-                                    "planned", "scheduled", "modified" -> CoachGreenPrimary
+                                    "planned", "scheduled", "modified" -> MaterialTheme.colorScheme.primary
                                     else -> Color.Transparent
                                 }
                                 Column(
@@ -182,19 +194,19 @@ fun PlanScreen(
                                     verticalArrangement = Arrangement.spacedBy(4.dp),
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(10.dp))
-                                        .background(if (isToday) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
+                                        .background(if (isToday) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent)
                                         .padding(horizontal = 8.dp, vertical = 6.dp)
                                 ) {
                                     Text(
                                         text = day.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.forLanguageTag("id-ID")).take(3),
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = if (isToday) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = if (isToday) AthleticLime else MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                     Text(
                                         text = "${day.dayOfMonth}",
                                         style = MaterialTheme.typography.titleSmall,
                                         fontWeight = if (isToday) FontWeight.ExtraBold else FontWeight.SemiBold,
-                                        color = if (isToday) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
+                                        color = if (isToday) AthleticLime else MaterialTheme.colorScheme.onSurface
                                     )
                                     Box(Modifier.size(6.dp).clip(CircleShape).background(dotColor))
                                 }
@@ -288,9 +300,9 @@ private fun PlanSessionCard(
     val hasDetails = session.workoutSteps.isNotEmpty() || !session.nutritionCue.isNullOrBlank()
 
     val (statusLabel, bg, fg) = when (session.status) {
-        "completed" -> Triple("SELESAI", CoachGreenContainer, CoachOnGreenContainer)
+        "completed" -> Triple("SELESAI", MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)
         "skipped" -> Triple("DILEWATI", MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant)
-        else -> Triple("TERJADWAL", CoachGreenPrimary.copy(alpha = 0.12f), CoachGreenPrimary)
+        else -> Triple("TERJADWAL", MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)
     }
 
     CoachCard(
@@ -303,7 +315,7 @@ private fun PlanSessionCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(session.scheduledDate, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                    Text(session.scheduledDate, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = AthleticLime)
                     SportBadge(session.sportType)
                     Surface(shape = RoundedCornerShape(999.dp), color = bg) {
                         Text(statusLabel, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = fg, modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp))
@@ -311,7 +323,7 @@ private fun PlanSessionCard(
                 }
                 Row {
                     IconButton(onClick = onToggleDone, modifier = Modifier.size(28.dp)) {
-                        Icon(Icons.Default.CheckCircle, contentDescription = "Selesai", modifier = Modifier.size(18.dp), tint = if (session.status == "completed") CoachGreenPrimary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f))
+                        Icon(Icons.Default.CheckCircle, contentDescription = "Selesai", modifier = Modifier.size(18.dp), tint = if (session.status == "completed") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f))
                     }
                     IconButton(onClick = onEdit, modifier = Modifier.size(28.dp)) {
                         Icon(Icons.Default.Edit, contentDescription = "Edit", modifier = Modifier.size(16.dp))
@@ -350,7 +362,7 @@ private fun PlanSessionCard(
                 session.targetElevationM?.let { add("+${it} m EG") }
                 session.targetRpe?.let { add("RPE $it/10") }
                 session.targetPace?.takeIf { it.isNotBlank() }?.let { add("Pace $it") }
-                session.gearName?.takeIf { it.isNotBlank() }?.let { add("Gear: $it") }
+                session.gearName?.takeIf { it.isNotBlank() && !it.equals("none", ignoreCase = true) }?.let { add("Gear: $it") }
             }
             if (extraBadges.isNotEmpty()) {
                 Row(
@@ -377,7 +389,7 @@ private fun PlanSessionCard(
             }
             if (!session.rationale.isNullOrBlank()) {
                 Surface(
-                    color = CoachGreenContainer,
+                    color = MaterialTheme.colorScheme.primaryContainer,
                     shape = RoundedCornerShape(8.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -385,7 +397,7 @@ private fun PlanSessionCard(
                         text = session.rationale,
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Medium,
-                        color = CoachOnGreenContainer,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                     )
                 }
@@ -409,14 +421,14 @@ private fun PlanSessionCard(
                                 else -> step.title ?: "Langkah"
                             }
                             Surface(
-                                color = CoachGreenPrimary.copy(alpha = 0.12f),
+                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
                                 shape = RoundedCornerShape(6.dp)
                             ) {
                                 Text(
                                     text = "$phaseLabel${step.durationMin?.let { " · ${it}m" } ?: ""}",
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
-                                    color = CoachGreenPrimary,
+                                    color = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                 )
                             }
@@ -586,7 +598,7 @@ private fun MonthlyCalendarCard(month: YearMonth, sessions: List<ScheduledSessio
                             val dot = when (ses?.status) {
                                 "completed" -> Color(0xFF10B981)
                                 "skipped" -> Color(0xFF94A3B8)
-                                "planned", "scheduled", "modified" -> CoachGreenPrimary
+                                "planned", "scheduled", "modified" -> MaterialTheme.colorScheme.primary
                                 else -> Color.Transparent
                             }
                             Column(
@@ -594,7 +606,7 @@ private fun MonthlyCalendarCard(month: YearMonth, sessions: List<ScheduledSessio
                                     .weight(1f)
                                     .height(34.dp)
                                     .clip(RoundedCornerShape(8.dp))
-                                    .background(if (isToday) CoachGreenContainer else Color.Transparent),
+                                    .background(if (isToday) MaterialTheme.colorScheme.primaryContainer else Color.Transparent),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.Center
                             ) {
@@ -602,7 +614,7 @@ private fun MonthlyCalendarCard(month: YearMonth, sessions: List<ScheduledSessio
                                     text = "$dayNum",
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = if (isToday || ses != null) FontWeight.Bold else FontWeight.Normal,
-                                    color = if (isToday) CoachOnGreenContainer else MaterialTheme.colorScheme.onSurface
+                                    color = if (isToday) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
                                 )
                                 Box(Modifier.size(5.dp).clip(CircleShape).background(dot))
                             }

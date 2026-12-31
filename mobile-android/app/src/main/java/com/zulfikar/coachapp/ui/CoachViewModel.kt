@@ -10,6 +10,8 @@ import com.zulfikar.coachapp.data.local.SessionPreferences
 import com.zulfikar.coachapp.data.notification.CheckinReminderScheduler
 import com.zulfikar.coachapp.data.remote.ActionScheduleDto
 import com.zulfikar.coachapp.data.remote.ActiveGoalDto
+import com.zulfikar.coachapp.data.remote.AthleteProfileDto
+import com.zulfikar.coachapp.data.remote.AthleteProfileUpdateRequest
 import com.zulfikar.coachapp.data.remote.ActivityListItemDto
 import com.zulfikar.coachapp.data.remote.ActivityUpdateRequest
 import com.zulfikar.coachapp.data.remote.CheckinRequest
@@ -95,7 +97,13 @@ data class MainUiState(
     val racePlan: RacePlanResponse? = null,
     val isLoadingMonthly: Boolean = false,
     val monthlySchedules: List<ScheduledSessionDto> = emptyList(),
-    val weeklyRecap: WeeklyRecapResponse? = null
+    val weeklyRecap: WeeklyRecapResponse? = null,
+
+    val athleteProfile: AthleteProfileDto? = null,
+    val isLoadingProfile: Boolean = false,
+    val isSavingProfile: Boolean = false,
+    val profileError: String? = null,
+    val needsOnboarding: Boolean = false
 )
 
 class CoachViewModel(application: Application) : AndroidViewModel(application) {
@@ -125,6 +133,7 @@ class CoachViewModel(application: Application) : AndroidViewModel(application) {
                 loadGears()
                 loadCoachMessages()
                 loadGoals()
+                loadProfile()
             }
         }
     }
@@ -153,6 +162,7 @@ class CoachViewModel(application: Application) : AndroidViewModel(application) {
                 loadGears()
                 loadCoachMessages()
                 loadGoals()
+                loadProfile()
             }.onFailure { err ->
                 _uiState.update {
                     it.copy(
@@ -162,6 +172,97 @@ class CoachViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
         }
+    }
+
+    fun register(baseUrl: String, name: String, email: String, password: String, confirm: String) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoggingIn = true, loginError = null) }
+            repository.register(baseUrl, name, email, password, confirm)
+                .onSuccess { response ->
+                    _uiState.update {
+                        it.copy(
+                            isLoggingIn = false,
+                            isAuthenticated = true,
+                            needsOnboarding = true,
+                            baseUrl = SessionPreferences.normalizeBaseUrl(baseUrl),
+                            userName = response.user.name,
+                            loginError = null
+                        )
+                    }
+                    loadProfile()
+                    loadDashboard()
+                    loadActivities()
+                    loadGears()
+                    loadCoachMessages()
+                    loadGoals()
+                }
+                .onFailure { err ->
+                    _uiState.update {
+                        it.copy(
+                            isLoggingIn = false,
+                            loginError = err.message ?: "Pendaftaran gagal."
+                        )
+                    }
+                }
+        }
+    }
+
+    fun loadProfile() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoadingProfile = true, profileError = null) }
+            repository.fetchProfile()
+                .onSuccess { res ->
+                    _uiState.update {
+                        it.copy(
+                            isLoadingProfile = false,
+                            athleteProfile = res.profile,
+                            profileError = null
+                        )
+                    }
+                }
+                .onFailure { err ->
+                    _uiState.update {
+                        it.copy(
+                            isLoadingProfile = false,
+                            profileError = err.message ?: "Gagal memuat profil atlet."
+                        )
+                    }
+                }
+        }
+    }
+
+    fun saveProfile(
+        request: AthleteProfileUpdateRequest,
+        finishOnboarding: Boolean = false,
+        onDone: ((String) -> Unit)? = null
+    ) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSavingProfile = true, profileError = null) }
+            repository.updateProfile(request)
+                .onSuccess { res ->
+                    _uiState.update {
+                        it.copy(
+                            isSavingProfile = false,
+                            athleteProfile = res.profile,
+                            userName = request.name ?: it.userName,
+                            needsOnboarding = if (finishOnboarding) false else it.needsOnboarding,
+                            profileError = null
+                        )
+                    }
+                    onDone?.invoke(res.message ?: "Profil atlet berhasil disimpan.")
+                }
+                .onFailure { err ->
+                    val msg = err.message ?: "Gagal menyimpan profil atlet."
+                    _uiState.update {
+                        it.copy(isSavingProfile = false, profileError = msg)
+                    }
+                    onDone?.invoke(msg)
+                }
+        }
+    }
+
+    fun skipOnboarding() {
+        _uiState.update { it.copy(needsOnboarding = false) }
     }
 
     fun logout() {
@@ -190,10 +291,18 @@ class CoachViewModel(application: Application) : AndroidViewModel(application) {
                         )
                     }
                     // Keep home screen widget in sync
-                    val readinessText = data.readiness?.let { "Readiness ${it.score}/100 (${it.zone.uppercase()})" } ?: "Readiness --/100"
+                    val readinessText = data.readiness?.let {
+    val label = when (it.zone.lowercase()) {
+        "green" -> "SIAP"
+        "yellow" -> "WASPADA"
+        "red" -> "ISTIRAHAT"
+        else -> "SIAP"
+    }
+    "Readiness ${it.score}/100 ($label)"
+} ?: "Readiness --/100"
                     val missionText = data.todaySchedule?.let { "Misi: ${it.title}" } ?: "Misi: Belum dijadwalkan"
                     val goalText = data.activeGoal?.let { g ->
-                        val hStr = g.daysRemaining?.let { if (it >= 0) " · H-$it" else "" } ?: ""
+                        val hStr = g.daysRemaining?.let { if (it >= 0) " \u00B7 H-$it" else "" } ?: ""
                         "Goal: ${g.title}$hStr"
                     } ?: "Goal: -"
                     LasthopesWidgetProvider.updateSnapshot(
@@ -359,7 +468,7 @@ class CoachViewModel(application: Application) : AndroidViewModel(application) {
                     val detail = if (summary.errors.isNotEmpty()) {
                         "Gagal baca Health Connect: ${summary.errors.joinToString("; ")}"
                     } else {
-                        "Health Connect terbaca, tetapi belum ada record langkah, tidur, atau resting HR hari ini."
+                        null
                     }
                     _uiState.update {
                         it.copy(
@@ -725,6 +834,22 @@ class CoachViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun downloadGoalGpx(
+        goalId: Int,
+        displayName: String?,
+        onError: (String) -> Unit = {},
+        onResult: (com.zulfikar.coachapp.data.gpx.GpxRouteData?) -> Unit
+    ) {
+        viewModelScope.launch {
+            repository.downloadGoalGpx(goalId, displayName)
+                .onSuccess { route -> onResult(route) }
+                .onFailure { err ->
+                    onError("Auto-download GPX gagal: ${err.message ?: "error tidak diketahui"}")
+                    onResult(null)
+                }
+        }
+    }
+
     fun uploadGoalGpx(goalId: Int, fileUri: Uri, onDone: (String) -> Unit = {}) {
         viewModelScope.launch {
             _uiState.update { it.copy(isUploadingGpx = true, goalError = null) }
@@ -948,3 +1073,4 @@ class CoachViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 }
+

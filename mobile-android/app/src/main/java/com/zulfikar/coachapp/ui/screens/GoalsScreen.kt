@@ -3,6 +3,7 @@ package com.zulfikar.coachapp.ui.screens
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -33,7 +34,9 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.UploadFile
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -43,12 +46,15 @@ import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -64,7 +70,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -77,17 +82,20 @@ import com.zulfikar.coachapp.data.remote.ElevationPointDto
 import com.zulfikar.coachapp.data.remote.GearDto
 import com.zulfikar.coachapp.data.remote.GoalUpsertRequest
 import com.zulfikar.coachapp.data.remote.RacePlanResponse
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.HorizontalDivider
 import com.zulfikar.coachapp.ui.MainUiState
 import com.zulfikar.coachapp.ui.components.CoachCard
 import com.zulfikar.coachapp.ui.components.EmptyStateCard
 import com.zulfikar.coachapp.ui.components.LoadingStateColumn
 import com.zulfikar.coachapp.ui.components.SportBadge
+import com.zulfikar.coachapp.ui.theme.AthleticBackground
+import com.zulfikar.coachapp.ui.theme.AthleticLime
+import com.zulfikar.coachapp.ui.theme.AthleticOutline
+import com.zulfikar.coachapp.ui.theme.AthleticSurface
+import com.zulfikar.coachapp.ui.theme.AthleticSurfaceElevated
+import com.zulfikar.coachapp.ui.theme.AthleticTextPrimary
+import com.zulfikar.coachapp.ui.theme.AthleticTextSecondary
 import com.zulfikar.coachapp.ui.theme.CoachGreenContainer
-import com.zulfikar.coachapp.ui.theme.CoachGreenPrimary
 import com.zulfikar.coachapp.ui.theme.CoachOnGreenContainer
-import com.zulfikar.coachapp.ui.theme.SurfaceLight
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -134,10 +142,17 @@ fun GoalsScreen(
     onDeleteGoal: (Int) -> Unit,
     onActivateGoal: (Int) -> Unit,
     onLoadRacePlan: (Int) -> Unit = {},
-    onDismissRacePlan: () -> Unit = {}
+    onDismissRacePlan: () -> Unit = {},
+    onOpenLocalGpx: (Uri) -> Unit = {},
+    onAskCoachGoal: (ActiveGoalDto) -> Unit = {}
 ) {
     var showForm by remember { mutableStateOf(false) }
     var editingGoal by remember { mutableStateOf<ActiveGoalDto?>(null) }
+    val viewerGpxPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri != null) onOpenLocalGpx(uri)
+    }
 
     val gears = uiState.gears.ifEmpty { uiState.dashboard?.gears.orEmpty() }
 
@@ -167,14 +182,25 @@ fun GoalsScreen(
     }
 
     Scaffold(
-        containerColor = SurfaceLight,
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.White),
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                    titleContentColor = MaterialTheme.colorScheme.onSurface,
+                    navigationIconContentColor = MaterialTheme.colorScheme.onSurface
+                ),
                 title = { Text("Goals", fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Kembali")
+                    }
+                },
+                actions = {
+                    TextButton(onClick = { viewerGpxPicker.launch(arrayOf("*/*")) }) {
+                        Icon(Icons.Default.UploadFile, contentDescription = null, tint = AthleticLime, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Buka GPX", color = AthleticLime, fontWeight = FontWeight.Bold)
                     }
                 }
             )
@@ -182,8 +208,8 @@ fun GoalsScreen(
         floatingActionButton = {
             FloatingActionButton(
                 onClick = { showForm = true },
-                containerColor = CoachGreenPrimary,
-                contentColor = Color.White
+                containerColor = AthleticLime,
+                contentColor = MaterialTheme.colorScheme.background
             ) {
                 Icon(Icons.Default.Add, contentDescription = "Tambah Goal")
             }
@@ -218,6 +244,7 @@ fun GoalsScreen(
                         goal = goal,
                         onActivate = { onActivateGoal(goal.id) },
                         onRacePlan = { onLoadRacePlan(goal.id) },
+                        onAskCoach = { onAskCoachGoal(goal) },
                         onEdit = { editingGoal = goal },
                         onDelete = { onDeleteGoal(goal.id) }
                     )
@@ -229,10 +256,13 @@ fun GoalsScreen(
     if (uiState.isLoadingRacePlan) {
         AlertDialog(
             onDismissRequest = onDismissRacePlan,
+            containerColor = MaterialTheme.colorScheme.surface,
+            titleContentColor = MaterialTheme.colorScheme.onSurface,
+            textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
             title = { Text("Menyusun Race Plan...") },
             text = {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
+                    CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp, color = AthleticLime)
                     Text("Menghitung pacing, COT, & nutrisi...")
                 }
             },
@@ -250,6 +280,7 @@ private fun GoalCard(
     goal: ActiveGoalDto,
     onActivate: () -> Unit,
     onRacePlan: () -> Unit,
+    onAskCoach: () -> Unit = {},
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
@@ -262,14 +293,19 @@ private fun GoalCard(
             ) {
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(goal.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text(
+                            goal.title,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
                         if (goal.isPrimary) {
-                            Surface(shape = RoundedCornerShape(999.dp), color = CoachGreenContainer) {
+                            Surface(shape = RoundedCornerShape(999.dp), color = MaterialTheme.colorScheme.primaryContainer) {
                                 Text(
                                     text = "UTAMA",
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
-                                    color = CoachOnGreenContainer,
+                                    color = AthleticLime,
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                                 )
                             }
@@ -282,20 +318,21 @@ private fun GoalCard(
                                 text = "Prio ${goal.priority.uppercase(Locale.getDefault())}",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                             )
                         }
                         goal.daysRemaining?.let { d ->
                             val label = if (d >= 0) "H-$d" else "Selesai"
-                            Text(label, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = CoachGreenPrimary)
+                            Text(label, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = AthleticLime)
                         }
                     }
                 }
                 Row {
-                    IconButton(onClick = onEdit, modifier = Modifier.size(30.dp)) {
-                        Icon(Icons.Default.Edit, contentDescription = "Edit goal", modifier = Modifier.size(17.dp))
+                    IconButton(onClick = onEdit, modifier = Modifier.size(32.dp)) {
+                        Icon(Icons.Default.Edit, contentDescription = "Edit goal", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(17.dp))
                     }
-                    IconButton(onClick = onDelete, modifier = Modifier.size(30.dp)) {
+                    IconButton(onClick = onDelete, modifier = Modifier.size(32.dp)) {
                         Icon(Icons.Default.Delete, contentDescription = "Hapus goal", modifier = Modifier.size(17.dp), tint = MaterialTheme.colorScheme.error)
                     }
                 }
@@ -316,7 +353,7 @@ private fun GoalCard(
                 goal.maxGradientPct?.let { String.format(Locale.US, "max %.1f%%", it) }
             ).joinToString(" · ")
             if (targets.isNotBlank()) {
-                Text(targets, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
+                Text(targets, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface)
             }
 
             if (goal.elevationProfile.size >= 2) {
@@ -332,26 +369,54 @@ private fun GoalCard(
                 Text(goal.notes, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
 
-            Row(
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text(
-                    text = "${goalStatusLabel(goal.status)}${goal.trainingPhase?.let { " · Fase $it" } ?: ""}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    OutlinedButton(onClick = onRacePlan) {
-                        Text("Pacing & Nutrisi Race", style = MaterialTheme.typography.labelSmall)
-                    }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "${goalStatusLabel(goal.status)}${goal.trainingPhase?.let { " · Fase $it" } ?: ""}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                     if (!goal.isPrimary) {
-                        OutlinedButton(onClick = onActivate) {
+                        OutlinedButton(
+                            onClick = onActivate,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                            border = BorderStroke(1.dp, AthleticLime.copy(alpha = 0.5f)),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = AthleticLime)
+                        ) {
                             Icon(Icons.Default.Star, contentDescription = null, modifier = Modifier.size(14.dp))
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("Utama", style = MaterialTheme.typography.labelSmall)
+                            Text("Jadikan Utama", style = MaterialTheme.typography.labelSmall, maxLines = 1)
                         }
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = onRacePlan,
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)
+                    ) {
+                        Text("Pacing & Nutrisi", style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                    }
+                    OutlinedButton(
+                        onClick = onAskCoach,
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                        border = BorderStroke(1.dp, AthleticLime.copy(alpha = 0.6f)),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = AthleticLime)
+                    ) {
+                        Text("Tanya Coach AI", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, maxLines = 1)
                     }
                 }
             }
@@ -365,16 +430,24 @@ private fun RacePlanDialog(plan: RacePlanResponse, onDismiss: () -> Unit) {
     val estMins = plan.estimatedFinishMin % 60
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surface,
+        titleContentColor = MaterialTheme.colorScheme.onSurface,
+        textContentColor = MaterialTheme.colorScheme.onSurface,
         title = { Text("Race Plan · ${plan.title}", fontWeight = FontWeight.Bold) },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Surface(color = CoachGreenContainer, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
+                Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("Estimasi Finish: ${estHours}j ${estMins}m${plan.cutOffTimeMin?.let { " (COT: ${it / 60}j ${it % 60}m)" } ?: ""}", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge, color = CoachOnGreenContainer)
-                        Text(plan.strategySummary, style = MaterialTheme.typography.bodySmall, color = CoachOnGreenContainer)
+                        Text(
+                            "Estimasi Finish: ${estHours}j ${estMins}m${plan.cutOffTimeMin?.let { " (COT: ${it / 60}j ${it % 60}m)" } ?: ""}",
+                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                        Text(plan.strategySummary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
                     }
                 }
                 if (plan.segments.isNotEmpty()) {
@@ -382,23 +455,32 @@ private fun RacePlanDialog(plan: RacePlanResponse, onDismiss: () -> Unit) {
                     plan.segments.forEach { seg ->
                         Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(8.dp), modifier = Modifier.fillMaxWidth()) {
                             Column(modifier = Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text("${seg.name}${seg.targetPace?.let { " · $it" } ?: ""}", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                                seg.effortCue?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-                                seg.nutrition?.let { Text("Nutrisi: $it", style = MaterialTheme.typography.labelSmall, color = CoachGreenPrimary) }
+                                Text(
+                                    "${seg.name}${seg.targetPace?.let { " · $it" } ?: ""}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                seg.effortCue?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                                seg.nutrition?.let { Text("Nutrisi: $it", style = MaterialTheme.typography.labelSmall, color = AthleticLime) }
                             }
                         }
                     }
                 }
                 plan.nutritionPlan?.let { n ->
-                    HorizontalDivider()
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline)
                     Text("Panduan Hidrasi & Karbo", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                    Text("Air: ${n.waterMlPerHour} ml/jam · Karbo: ${n.carbsGPerHour} g/jam · Gel tiap ${n.gelIntervalMin} mnt", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
+                    Text(
+                        "Air: ${n.waterMlPerHour} ml/jam · Karbo: ${n.carbsGPerHour} g/jam · Gel tiap ${n.gelIntervalMin} mnt",
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Medium
+                    )
                     n.notes?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Tutup", color = CoachGreenPrimary) }
+            TextButton(onClick = onDismiss) { Text("Tutup", color = AthleticLime, fontWeight = FontWeight.Bold) }
         }
     )
 }
@@ -451,6 +533,25 @@ private fun GoalFullScreenForm(
         }
     }
 
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+        focusedBorderColor = AthleticLime,
+        unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+        focusedTextColor = MaterialTheme.colorScheme.onSurface,
+        unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+        focusedLabelColor = AthleticLime,
+        unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        cursorColor = AthleticLime
+    )
+
+    val chipColors = FilterChipDefaults.filterChipColors(
+        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+        labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        selectedContainerColor = AthleticLime,
+        selectedLabelColor = MaterialTheme.colorScheme.background
+    )
+
     if (showDatePicker) {
         val initialMillis = remember(eventDateIso) {
             try {
@@ -473,10 +574,10 @@ private fun GoalFullScreenForm(
                         }
                         showDatePicker = false
                     }
-                ) { Text("Pilih", color = CoachGreenPrimary) }
+                ) { Text("Pilih", color = AthleticLime, fontWeight = FontWeight.Bold) }
             },
             dismissButton = {
-                TextButton(onClick = { showDatePicker = false }) { Text("Batal") }
+                TextButton(onClick = { showDatePicker = false }) { Text("Batal", color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
         ) {
             DatePicker(state = datePickerState)
@@ -484,10 +585,14 @@ private fun GoalFullScreenForm(
     }
 
     Scaffold(
-        containerColor = SurfaceLight,
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.White),
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                    titleContentColor = MaterialTheme.colorScheme.onSurface,
+                    navigationIconContentColor = MaterialTheme.colorScheme.onSurface
+                ),
                 title = { Text(if (initial == null) "Tambah Goal" else "Edit Goal", fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onClose) {
@@ -526,7 +631,7 @@ private fun GoalFullScreenForm(
                             )
                         }
                     ) {
-                        Text("Simpan", fontWeight = FontWeight.Bold, color = CoachGreenPrimary)
+                        Text("Simpan", fontWeight = FontWeight.Bold, color = AthleticLime)
                     }
                 }
             )
@@ -543,13 +648,14 @@ private fun GoalFullScreenForm(
             // Card 1: Identitas Goal
             CoachCard {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Identitas Goal", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Text("Identitas Goal", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                     OutlinedTextField(
                         value = title,
                         onValueChange = { title = it },
                         label = { Text("Nama Goal") },
                         placeholder = { Text("Contoh: Argo Lasem Trail 21K") },
                         singleLine = true,
+                        colors = fieldColors,
                         modifier = Modifier.fillMaxWidth()
                     )
                     OutlinedTextField(
@@ -559,12 +665,15 @@ private fun GoalFullScreenForm(
                         placeholder = { Text("Contoh: Lasem, Rembang") },
                         leadingIcon = { Icon(Icons.Default.LocationOn, contentDescription = null) },
                         singleLine = true,
+                        colors = fieldColors,
                         modifier = Modifier.fillMaxWidth()
                     )
                     OutlinedButton(
                         onClick = { showDatePicker = true },
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp)
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)
                     ) {
                         Icon(Icons.Default.CalendarToday, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(8.dp))
@@ -582,6 +691,7 @@ private fun GoalFullScreenForm(
                             FilterChip(
                                 selected = category == key,
                                 onClick = { category = key },
+                                colors = chipColors,
                                 label = { Text(label) }
                             )
                         }
@@ -593,6 +703,7 @@ private fun GoalFullScreenForm(
                             FilterChip(
                                 selected = priority == key,
                                 onClick = { priority = key },
+                                colors = chipColors,
                                 label = { Text(label) }
                             )
                         }
@@ -604,6 +715,7 @@ private fun GoalFullScreenForm(
                             FilterChip(
                                 selected = status == key,
                                 onClick = { status = key },
+                                colors = chipColors,
                                 label = { Text(label) }
                             )
                         }
@@ -614,15 +726,17 @@ private fun GoalFullScreenForm(
             // Card 2: Rute GPX & Profil Elevasi
             CoachCard {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Rute GPX", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Text("Rute GPX", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                     OutlinedButton(
                         onClick = { gpxPicker.launch(arrayOf("*/*")) },
                         enabled = !isUploadingGpx,
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp)
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = AthleticLime)
                     ) {
                         if (isUploadingGpx) {
-                            CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
+                            CircularProgressIndicator(strokeWidth = 2.dp, color = AthleticLime, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(8.dp))
                             Text("Memproses GPX...")
                         } else {
@@ -640,12 +754,12 @@ private fun GoalFullScreenForm(
                             initial.maxElevationM?.let { "max ${it} mdpl" },
                             initial.maxGradientPct?.let { String.format(Locale.US, "max %.1f%%", it) }
                         ).joinToString(" · ")
-                        Surface(color = CoachGreenContainer, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
+                        Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
                             Text(
                                 text = gpxStats,
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.SemiBold,
-                                color = CoachOnGreenContainer,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
                                 modifier = Modifier.padding(10.dp)
                             )
                         }
@@ -653,7 +767,7 @@ private fun GoalFullScreenForm(
                         Text(
                             text = "File GPX akan diunggah otomatis setelah goal disimpan.",
                             style = MaterialTheme.typography.labelSmall,
-                            color = CoachGreenPrimary
+                            color = AthleticLime
                         )
                     }
 
@@ -671,19 +785,19 @@ private fun GoalFullScreenForm(
             // Card 3: Target Fisik & Medan
             CoachCard {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Target & Medan", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Text("Target & Medan", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(
                             distanceKm, { distanceKm = it },
                             label = { Text("Jarak (km)") },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            singleLine = true, modifier = Modifier.weight(1f)
+                            singleLine = true, colors = fieldColors, modifier = Modifier.weight(1f)
                         )
                         OutlinedTextField(
                             elevationGainM, { elevationGainM = it },
                             label = { Text("Elev Gain (m)") },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            singleLine = true, modifier = Modifier.weight(1f)
+                            singleLine = true, colors = fieldColors, modifier = Modifier.weight(1f)
                         )
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -691,20 +805,20 @@ private fun GoalFullScreenForm(
                             durationMin, { durationMin = it },
                             label = { Text("Target (mnt)") },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            singleLine = true, modifier = Modifier.weight(1f)
+                            singleLine = true, colors = fieldColors, modifier = Modifier.weight(1f)
                         )
                         OutlinedTextField(
                             cutOffTimeMin, { cutOffTimeMin = it },
                             label = { Text("Cut-Off (mnt)") },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            singleLine = true, modifier = Modifier.weight(1f)
+                            singleLine = true, colors = fieldColors, modifier = Modifier.weight(1f)
                         )
                     }
                     OutlinedTextField(
                         targetPace, { targetPace = it },
                         label = { Text("Target Pace (opsional)") },
                         placeholder = { Text("Contoh: 6:30/km") },
-                        singleLine = true, modifier = Modifier.fillMaxWidth()
+                        singleLine = true, colors = fieldColors, modifier = Modifier.fillMaxWidth()
                     )
 
                     Text("Tipe Medan", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -716,6 +830,7 @@ private fun GoalFullScreenForm(
                             FilterChip(
                                 selected = terrain.equals(chip, ignoreCase = true),
                                 onClick = { terrain = if (terrain.equals(chip, ignoreCase = true)) "" else chip },
+                                colors = chipColors,
                                 label = { Text(chip) }
                             )
                         }
@@ -729,14 +844,25 @@ private fun GoalFullScreenForm(
                             readOnly = true,
                             label = { Text("Gear Target") },
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(gearExpanded) },
+                            colors = fieldColors,
                             modifier = Modifier
                                 .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
                                 .fillMaxWidth()
                         )
-                        ExposedDropdownMenu(expanded = gearExpanded, onDismissRequest = { gearExpanded = false }) {
-                            DropdownMenuItem(text = { Text("Belum dipilih") }, onClick = { selectedGearId = null; gearExpanded = false })
+                        ExposedDropdownMenu(
+                            expanded = gearExpanded,
+                            onDismissRequest = { gearExpanded = false },
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("Belum dipilih", color = MaterialTheme.colorScheme.onSurface) },
+                                onClick = { selectedGearId = null; gearExpanded = false }
+                            )
                             gears.forEach { g ->
-                                DropdownMenuItem(text = { Text(g.name) }, onClick = { selectedGearId = g.id; gearExpanded = false })
+                                DropdownMenuItem(
+                                    text = { Text(g.name, color = MaterialTheme.colorScheme.onSurface) },
+                                    onClick = { selectedGearId = g.id; gearExpanded = false }
+                                )
                             }
                         }
                     }
@@ -746,21 +872,21 @@ private fun GoalFullScreenForm(
             // Card 4: Logistik, Nutrisi & Catatan
             CoachCard {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Checkpoint, Nutrisi & Catatan", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Text("Checkpoint, Nutrisi & Catatan", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                     OutlinedTextField(
                         checkpointsNotes, { checkpointsNotes = it },
                         label = { Text("Checkpoint / Water Station") },
-                        minLines = 2, modifier = Modifier.fillMaxWidth()
+                        minLines = 2, colors = fieldColors, modifier = Modifier.fillMaxWidth()
                     )
                     OutlinedTextField(
                         nutritionNotes, { nutritionNotes = it },
                         label = { Text("Catatan Nutrisi / Hidrasi") },
-                        minLines = 2, modifier = Modifier.fillMaxWidth()
+                        minLines = 2, colors = fieldColors, modifier = Modifier.fillMaxWidth()
                     )
                     OutlinedTextField(
                         notes, { notes = it },
                         label = { Text("Catatan Tambahan") },
-                        minLines = 2, modifier = Modifier.fillMaxWidth()
+                        minLines = 2, colors = fieldColors, modifier = Modifier.fillMaxWidth()
                     )
                 }
             }
@@ -796,9 +922,13 @@ private fun GoalFullScreenForm(
                     )
                 },
                 modifier = Modifier.fillMaxWidth().height(50.dp),
-                shape = RoundedCornerShape(14.dp)
+                shape = RoundedCornerShape(999.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = AthleticLime,
+                    contentColor = MaterialTheme.colorScheme.background
+                )
             ) {
-                Text("Simpan Goal", fontWeight = FontWeight.SemiBold)
+                Text("Simpan Goal", fontWeight = FontWeight.Bold)
             }
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -842,15 +972,14 @@ internal fun ElevationProfileChart(
         fillPath.lineTo(w, h)
         fillPath.close()
 
-        drawPath(path = fillPath, color = CoachGreenPrimary.copy(alpha = 0.16f))
+        drawPath(path = fillPath, color = AthleticLime.copy(alpha = 0.16f))
         drawPath(
             path = linePath,
-            color = CoachGreenPrimary,
+            color = AthleticLime,
             style = Stroke(width = 4f, cap = StrokeCap.Round, join = StrokeJoin.Round)
         )
-        // Start & end markers
         val lastY = h - padY - (((points.last().elev - minElev) / range) * usableH)
-        drawCircle(color = CoachGreenPrimary, radius = 5f, center = Offset(w - 2f, lastY))
+        drawCircle(color = AthleticLime, radius = 5f, center = Offset(w - 2f, lastY))
     }
 }
 
@@ -868,3 +997,5 @@ private fun formatDisplayDate(isoDate: String): String {
         isoDate
     }
 }
+
+

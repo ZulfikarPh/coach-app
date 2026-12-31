@@ -1,5 +1,6 @@
 package com.zulfikar.coachapp.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,34 +24,32 @@ import androidx.compose.material.icons.filled.RateReview
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Slider
-import androidx.compose.runtime.mutableFloatStateOf
-import kotlin.math.roundToInt
-import com.zulfikar.coachapp.ui.theme.CoachGreenContainer
-import com.zulfikar.coachapp.ui.theme.CoachOnGreenContainer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -66,10 +65,21 @@ import com.zulfikar.coachapp.ui.MainUiState
 import com.zulfikar.coachapp.ui.components.CoachCard
 import com.zulfikar.coachapp.ui.components.EmptyStateCard
 import com.zulfikar.coachapp.ui.components.LoadingStateColumn
+import com.zulfikar.coachapp.ui.components.PillChip
 import com.zulfikar.coachapp.ui.components.SportBadge
-import com.zulfikar.coachapp.ui.theme.CoachOnRedContainer
-import com.zulfikar.coachapp.ui.theme.CoachRedContainer
+import com.zulfikar.coachapp.ui.theme.AthleticBackground
+import com.zulfikar.coachapp.ui.theme.AthleticLime
+import com.zulfikar.coachapp.ui.theme.AthleticLimeContainer
+import com.zulfikar.coachapp.ui.theme.AthleticOnLime
+import com.zulfikar.coachapp.ui.theme.AthleticOutline
+import com.zulfikar.coachapp.ui.theme.AthleticSurface
+import com.zulfikar.coachapp.ui.theme.AthleticSurfaceElevated
+import com.zulfikar.coachapp.ui.theme.AthleticTextPrimary
+import com.zulfikar.coachapp.ui.theme.AthleticTextSecondary
+import com.zulfikar.coachapp.ui.theme.StatusHighRisk
+import com.zulfikar.coachapp.ui.theme.StatusHighRiskContainer
 import java.util.Locale
+import kotlin.math.roundToInt
 
 private val HISTORY_FILTERS = listOf(
     "Semua" to null,
@@ -103,9 +113,15 @@ fun HistoryScreen(
     } else {
         uiState.activities.filter { it.sportType == selectedSportType }
     }
+
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                    titleContentColor = MaterialTheme.colorScheme.onSurface
+                ),
                 title = {
                     Column {
                         Text("Riwayat Aktivitas", fontWeight = FontWeight.Bold)
@@ -117,8 +133,18 @@ fun HistoryScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = onRefresh, enabled = !uiState.isLoadingActivities) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Refresh")
+                    IconButton(
+                        onClick = onRefresh,
+                        enabled = !uiState.isLoadingActivities,
+                        colors = IconButtonDefaults.iconButtonColors(
+                            containerColor = MaterialTheme.colorScheme.surface,
+                            contentColor = MaterialTheme.colorScheme.onSurface
+                        ),
+                        modifier = Modifier
+                            .padding(end = 8.dp)
+                            .size(40.dp)
+                    ) {
+                        Icon(Icons.Default.Refresh, contentDescription = "Refresh", modifier = Modifier.size(20.dp))
                     }
                 }
             )
@@ -151,10 +177,10 @@ fun HistoryScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     HISTORY_FILTERS.forEach { (label, _) ->
-                        FilterChip(
+                        PillChip(
+                            label = label,
                             selected = selectedFilterLabel == label,
-                            onClick = { selectedFilterLabel = label },
-                            label = { Text(label) }
+                            onClick = { selectedFilterLabel = label }
                         )
                     }
                 }
@@ -221,121 +247,149 @@ private fun HistoryActivityCard(
     CoachCard {
         Column(
             modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.Top
             ) {
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        text = activity.title,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         SportBadge(sportType = activity.sportType)
-                        Text(
-                            text = formatActivityDate(activity.activityDate),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (activity.fastStartWarning) {
-                        Surface(
-                            color = CoachRedContainer,
-                            shape = RoundedCornerShape(8.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                        if (activity.fastStartWarning) {
+                            Surface(
+                                color = StatusHighRiskContainer,
+                                shape = RoundedCornerShape(999.dp),
+                                border = BorderStroke(1.dp, StatusHighRisk.copy(alpha = 0.35f))
                             ) {
-                                Icon(
-                                    Icons.Default.Warning,
-                                    contentDescription = null,
-                                    tint = CoachOnRedContainer,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(
-                                    text = "Fast Start",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = CoachOnRedContainer
-                                )
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        Icons.Default.Warning,
+                                        contentDescription = null,
+                                        tint = StatusHighRisk,
+                                        modifier = Modifier.size(12.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(
+                                        text = "Fast Start",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = StatusHighRisk
+                                    )
+                                }
                             }
                         }
                     }
-                    IconButton(onClick = onShare, modifier = Modifier.size(32.dp)) {
+                    Text(
+                        text = activity.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = formatActivityDate(activity.activityDate),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    IconButton(
+                        onClick = onShare,
+                        modifier = Modifier.size(40.dp),
+                        colors = IconButtonDefaults.iconButtonColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                            contentColor = AthleticLime
+                        )
+                    ) {
                         Icon(
                             Icons.Default.Share,
                             contentDescription = "Share aktivitas",
-                            modifier = Modifier.size(18.dp),
-                            tint = MaterialTheme.colorScheme.primary
+                            modifier = Modifier.size(18.dp)
                         )
                     }
-                    IconButton(onClick = onEdit, modifier = Modifier.size(32.dp)) {
+                    IconButton(
+                        onClick = onEdit,
+                        modifier = Modifier.size(40.dp),
+                        colors = IconButtonDefaults.iconButtonColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                            contentColor = MaterialTheme.colorScheme.onSurface
+                        )
+                    ) {
                         Icon(
                             Icons.Default.Edit,
                             contentDescription = "Edit aktivitas",
-                            modifier = Modifier.size(18.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            modifier = Modifier.size(18.dp)
                         )
                     }
                 }
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
+            // 3x2 Metrics Grid (tnum)
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                HistoryMetric("Jarak", String.format(Locale.US, "%.2f km", activity.distanceKm))
-                HistoryMetric("Durasi", formatDuration(activity.durationSec))
-                HistoryMetric("Pace", formatPace(activity.avgPaceSecPerKm))
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                HistoryMetric(
-                    "Elevasi",
-                    activity.elevationGainM?.let { String.format(Locale.US, "%.0f m", it) } ?: "-"
-                )
-                HistoryMetric(
-                    "Avg / Max HR",
-                    when {
-                        activity.avgHr != null && activity.maxHr != null -> "${activity.avgHr}/${activity.maxHr}"
-                        activity.avgHr != null -> "${activity.avgHr}"
-                        else -> "-"
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(modifier = Modifier.fillMaxWidth()) {
+                        HistoryMetric("Jarak", String.format(Locale.US, "%.2f km", activity.distanceKm), Modifier.weight(1f))
+                        HistoryMetric("Durasi", formatDuration(activity.durationSec), Modifier.weight(1f))
+                        HistoryMetric("Pace", formatPace(activity.avgPaceSecPerKm), Modifier.weight(1f))
                     }
-                )
-                HistoryMetric(
-                    "2 km HR",
-                    activity.first2kmAvgHr?.let { "$it bpm" } ?: "-"
-                )
+                    Row(modifier = Modifier.fillMaxWidth()) {
+                        HistoryMetric(
+                            "Elevasi",
+                            activity.elevationGainM?.let { String.format(Locale.US, "%.0f m", it) } ?: "-",
+                            Modifier.weight(1f)
+                        )
+                        HistoryMetric(
+                            "Avg / Max HR",
+                            when {
+                                activity.avgHr != null && activity.maxHr != null -> "${activity.avgHr}/${activity.maxHr}"
+                                activity.avgHr != null -> "${activity.avgHr}"
+                                else -> "-"
+                            },
+                            Modifier.weight(1f)
+                        )
+                        HistoryMetric(
+                            "2 km HR",
+                            activity.first2kmAvgHr?.let { "$it bpm" } ?: "-",
+                            Modifier.weight(1f)
+                        )
+                    }
+                }
             }
 
             activity.gear?.let { gear ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.DirectionsRun,
                         contentDescription = null,
-                        modifier = Modifier.size(14.dp),
-                        tint = MaterialTheme.colorScheme.primary
+                        modifier = Modifier.size(15.dp),
+                        tint = AthleticLime
                     )
-                    Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = gear.name,
                         style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Medium
+                        color = AthleticLime,
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
             }
@@ -346,32 +400,52 @@ private fun HistoryActivityCard(
                     tva.targetHrMax?.let { maxHr -> "HR ≤$maxHr vs ${tva.actualAvgHr ?: "-"}" }
                 ).joinToString(" · ")
                 if (parts.isNotBlank()) {
-                    Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
                         Text(
                             text = "Target vs Realisasi: $parts",
                             style = MaterialTheme.typography.labelSmall,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                         )
                     }
                 }
             }
 
             if (!activity.debriefAiSummary.isNullOrBlank()) {
-                Surface(color = CoachGreenContainer, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
+                Surface(
+                    color = AthleticLimeContainer,
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, AthleticLime.copy(alpha = 0.25f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
                     Text(
                         text = "Coach Debrief: ${activity.debriefAiSummary}",
                         style = MaterialTheme.typography.bodySmall,
-                        color = CoachOnGreenContainer,
+                        color = AthleticLime,
                         modifier = Modifier.padding(10.dp)
                     )
                 }
             }
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                OutlinedButton(onClick = onDebrief) {
+                OutlinedButton(
+                    onClick = onDebrief,
+                    shape = RoundedCornerShape(999.dp),
+                    border = BorderStroke(1.dp, AthleticLime.copy(alpha = 0.45f)),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = AthleticLime)
+                ) {
                     Icon(Icons.Default.RateReview, contentDescription = null, modifier = Modifier.size(15.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text(if (activity.debriefAiSummary.isNullOrBlank()) "Debrief" else "Update Debrief", style = MaterialTheme.typography.labelSmall)
+                    Text(
+                        if (activity.debriefAiSummary.isNullOrBlank()) "Debrief" else "Update Debrief",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
                 }
             }
         }
@@ -390,17 +464,46 @@ private fun DebriefActivityDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surface,
+        titleContentColor = MaterialTheme.colorScheme.onSurface,
+        textContentColor = MaterialTheme.colorScheme.onSurface,
         title = { Text("Debrief · ${activity.title}", fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("RPE: ${rpe.roundToInt()} / 10", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                Slider(value = rpe, onValueChange = { rpe = it }, valueRange = 1f..10f, steps = 8)
+                Text(
+                    "RPE: ${rpe.roundToInt()} / 10",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = AthleticLime
+                )
+                Slider(
+                    value = rpe,
+                    onValueChange = { rpe = it },
+                    valueRange = 1f..10f,
+                    steps = 8,
+                    colors = SliderDefaults.colors(
+                        thumbColor = AthleticLime,
+                        activeTrackColor = AthleticLime,
+                        inactiveTrackColor = MaterialTheme.colorScheme.surfaceVariant
+                    )
+                )
                 OutlinedTextField(
                     value = notes,
                     onValueChange = { notes = it },
                     label = { Text("Catatan singkat sesi") },
                     placeholder = { Text("Misal: napas enak, betis kanan agak tegang di km 8") },
                     minLines = 2,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = AthleticLime,
+                        unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                        unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+                        focusedLabelColor = AthleticLime,
+                        unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant
+                    ),
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -408,20 +511,25 @@ private fun DebriefActivityDialog(
         confirmButton = {
             Button(
                 enabled = notes.isNotBlank() && !isSubmitting,
-                onClick = { onSave(rpe.roundToInt(), notes.trim()) }
+                onClick = { onSave(rpe.roundToInt(), notes.trim()) },
+                shape = RoundedCornerShape(999.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = AthleticLime,
+                    contentColor = AthleticOnLime
+                )
             ) {
-                Text(if (isSubmitting) "Menganalisis..." else "Kirim Debrief")
+                Text(if (isSubmitting) "Menganalisis..." else "Kirim Debrief", fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Batal") }
+            TextButton(onClick = onDismiss) { Text("Batal", color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
     )
 }
 
 @Composable
-private fun HistoryMetric(label: String, value: String) {
-    Column {
+private fun HistoryMetric(label: String, value: String, modifier: Modifier = Modifier) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
@@ -429,8 +537,9 @@ private fun HistoryMetric(label: String, value: String) {
         )
         Text(
             text = value,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.SemiBold
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface
         )
     }
 }
@@ -478,36 +587,52 @@ private fun EditActivityDialog(
     var gearExpanded by remember { mutableStateOf(false) }
     var notes by remember { mutableStateOf("") }
 
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedBorderColor = AthleticLime,
+        unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+        focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+        focusedTextColor = MaterialTheme.colorScheme.onSurface,
+        unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+        focusedLabelColor = AthleticLime,
+        unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surface,
+        titleContentColor = MaterialTheme.colorScheme.onSurface,
+        textContentColor = MaterialTheme.colorScheme.onSurface,
         title = { Text("Edit Aktivitas", fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Judul") }, singleLine = true)
+                OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Judul") }, singleLine = true, shape = RoundedCornerShape(12.dp), colors = fieldColors)
                 ExposedDropdownMenuBox(expanded = sportExpanded, onExpandedChange = { sportExpanded = !sportExpanded }) {
                     OutlinedTextField(
                         value = sportType,
                         onValueChange = {},
                         readOnly = true,
                         label = { Text("Kategori") },
+                        shape = RoundedCornerShape(12.dp),
+                        colors = fieldColors,
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = sportExpanded) },
                         modifier = Modifier
                             .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
                             .fillMaxWidth()
                     )
-                    ExposedDropdownMenu(expanded = sportExpanded, onDismissRequest = { sportExpanded = false }) {
+                    ExposedDropdownMenu(expanded = sportExpanded, onDismissRequest = { sportExpanded = false }, containerColor = MaterialTheme.colorScheme.surfaceVariant) {
                         EDIT_SPORT_TYPES.forEach { t ->
-                            DropdownMenuItem(text = { Text(t) }, onClick = { sportType = t; sportExpanded = false })
+                            DropdownMenuItem(text = { Text(t, color = MaterialTheme.colorScheme.onSurface) }, onClick = { sportType = t; sportExpanded = false })
                         }
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = distanceKm, onValueChange = { distanceKm = it }, label = { Text("Jarak km") }, singleLine = true, modifier = Modifier.weight(1f))
-                    OutlinedTextField(value = durationSec, onValueChange = { durationSec = it }, label = { Text("Durasi dtk") }, singleLine = true, modifier = Modifier.weight(1f))
+                    OutlinedTextField(value = distanceKm, onValueChange = { distanceKm = it }, label = { Text("Jarak km") }, singleLine = true, shape = RoundedCornerShape(12.dp), colors = fieldColors, modifier = Modifier.weight(1f))
+                    OutlinedTextField(value = durationSec, onValueChange = { durationSec = it }, label = { Text("Durasi dtk") }, singleLine = true, shape = RoundedCornerShape(12.dp), colors = fieldColors, modifier = Modifier.weight(1f))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = elevationM, onValueChange = { elevationM = it }, label = { Text("Elev m") }, singleLine = true, modifier = Modifier.weight(1f))
-                    OutlinedTextField(value = avgHr, onValueChange = { avgHr = it }, label = { Text("Avg HR") }, singleLine = true, modifier = Modifier.weight(1f))
+                    OutlinedTextField(value = elevationM, onValueChange = { elevationM = it }, label = { Text("Elev m") }, singleLine = true, shape = RoundedCornerShape(12.dp), colors = fieldColors, modifier = Modifier.weight(1f))
+                    OutlinedTextField(value = avgHr, onValueChange = { avgHr = it }, label = { Text("Avg HR") }, singleLine = true, shape = RoundedCornerShape(12.dp), colors = fieldColors, modifier = Modifier.weight(1f))
                 }
                 val gearLabel = gears.firstOrNull { it.id == selectedGearId }?.name ?: "Tanpa gear"
                 ExposedDropdownMenuBox(expanded = gearExpanded, onExpandedChange = { gearExpanded = !gearExpanded }) {
@@ -516,19 +641,21 @@ private fun EditActivityDialog(
                         onValueChange = {},
                         readOnly = true,
                         label = { Text("Gear") },
+                        shape = RoundedCornerShape(12.dp),
+                        colors = fieldColors,
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = gearExpanded) },
                         modifier = Modifier
                             .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
                             .fillMaxWidth()
                     )
-                    ExposedDropdownMenu(expanded = gearExpanded, onDismissRequest = { gearExpanded = false }) {
-                        DropdownMenuItem(text = { Text("Tanpa gear") }, onClick = { selectedGearId = null; gearExpanded = false })
+                    ExposedDropdownMenu(expanded = gearExpanded, onDismissRequest = { gearExpanded = false }, containerColor = MaterialTheme.colorScheme.surfaceVariant) {
+                        DropdownMenuItem(text = { Text("Tanpa gear", color = MaterialTheme.colorScheme.onSurface) }, onClick = { selectedGearId = null; gearExpanded = false })
                         gears.forEach { g ->
-                            DropdownMenuItem(text = { Text(g.name) }, onClick = { selectedGearId = g.id; gearExpanded = false })
+                            DropdownMenuItem(text = { Text(g.name, color = MaterialTheme.colorScheme.onSurface) }, onClick = { selectedGearId = g.id; gearExpanded = false })
                         }
                     }
                 }
-                OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text("Catatan (opsional)") }, singleLine = true)
+                OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text("Catatan (opsional)") }, singleLine = true, shape = RoundedCornerShape(12.dp), colors = fieldColors)
             }
         },
         confirmButton = {
@@ -547,13 +674,15 @@ private fun EditActivityDialog(
                         )
                     )
                 },
-                enabled = title.isNotBlank()
+                enabled = title.isNotBlank(),
+                shape = RoundedCornerShape(999.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = AthleticLime, contentColor = AthleticOnLime)
             ) {
-                Text("Simpan")
+                Text("Simpan", fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Batal") }
+            TextButton(onClick = onDismiss) { Text("Batal", color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
     )
 }

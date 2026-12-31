@@ -2,32 +2,58 @@ package com.zulfikar.coachapp.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-val CoachGreenPrimary = Color(0xFF00695C)
-val CoachGreenLight = Color(0xFF2DD4BF)
-val CoachGreenContainer = Color(0xFFE0F2F1)
-val CoachOnGreenContainer = Color(0xFF004D40)
+// Dark Athletic Core Palette
+val AthleticBackground = Color(0xFF0E0C0F)
+val AthleticSurface = Color(0xFF1A1A1A)
+val AthleticSurfaceElevated = Color(0xFF252427)
+val AthleticOutline = Color(0xFF2E2D30)
 
-val CoachSlateSecondary = Color(0xFF475569)
-val CoachSlateLight = Color(0xFF94A3B8)
+val AthleticLime = Color(0xFFA4EB3F)
+val AthleticOnLime = Color(0xFF0E0C0F)
+val AthleticLimeContainer = Color(0xFF233014)
+val AthleticOnLimeContainer = Color(0xFFC8F77A)
 
-val CoachAmber = Color(0xFFD97706)
-val CoachAmberContainer = Color(0xFFFEF3C7)
-val CoachOnAmberContainer = Color(0xFF78350F)
+val AthleticTextPrimary = Color(0xFFFFFFFF)
+val AthleticTextSecondary = Color(0xFF8D8B8E)
 
-val CoachRed = Color(0xFFDC2626)
-val CoachRedContainer = Color(0xFFFEE2E2)
-val CoachOnRedContainer = Color(0xFF7F1D1D)
+// Semantic Status Colors
+val StatusOptimal = Color(0xFFA4EB3F)
+val StatusCaution = Color(0xFFF59E0B)
+val StatusHighRisk = Color(0xFFEF4444)
 
-val CoachBlueContainer = Color(0xFFDBEAFE)
-val CoachOnBlueContainer = Color(0xFF1E3A8A)
+val StatusCautionContainer = Color(0xFF2E2311)
+val StatusHighRiskContainer = Color(0xFF2E1414)
+val StatusBlueContainer = Color(0xFF162233)
+val StatusOnBlue = Color(0xFF60A5FA)
+val StatusNeutralContainer = Color(0xFF252427)
 
-val CoachIndigoContainer = Color(0xFFE0E7FF)
-val CoachOnIndigoContainer = Color(0xFF312E81)
+// Compatibility aliases mapped to Dark Athletic tokens so existing screens stay cohesive
+val CoachGreenPrimary = AthleticLime
+val CoachGreenLight = AthleticLime
+val CoachGreenContainer = AthleticLimeContainer
+val CoachOnGreenContainer = AthleticOnLimeContainer
 
-val SurfaceLight = Color(0xFFF4F6F6)
-val CardLight = Color(0xFFFFFFFF)
-val OutlineLight = Color(0xFFE2E8E8)
+val CoachSlateSecondary = AthleticTextSecondary
+val CoachSlateLight = AthleticTextSecondary
 
-val SurfaceDark = Color(0xFF0B1120)
-val CardDark = Color(0xFF141C2F)
-val OutlineDark = Color(0xFF26324A)
+val CoachAmber = StatusCaution
+val CoachAmberContainer = StatusCautionContainer
+val CoachOnAmberContainer = StatusCaution
+
+val CoachRed = StatusHighRisk
+val CoachRedContainer = StatusHighRiskContainer
+val CoachOnRedContainer = StatusHighRisk
+
+val CoachBlueContainer = StatusBlueContainer
+val CoachOnBlueContainer = StatusOnBlue
+
+val CoachIndigoContainer = AthleticSurfaceElevated
+val CoachOnIndigoContainer = AthleticTextPrimary
+
+val SurfaceLight = AthleticBackground
+val CardLight = AthleticSurface
+val OutlineLight = AthleticOutline
+
+val SurfaceDark = AthleticBackground
+val CardDark = AthleticSurface
+val OutlineDark = AthleticOutline

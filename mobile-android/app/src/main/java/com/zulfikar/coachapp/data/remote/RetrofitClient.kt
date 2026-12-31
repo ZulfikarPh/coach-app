@@ -1,4 +1,4 @@
-package com.zulfikar.coachapp.data.remote
+﻿package com.zulfikar.coachapp.data.remote
 
 import com.zulfikar.coachapp.data.local.SessionPreferences
 import okhttp3.Interceptor
@@ -32,9 +32,10 @@ object RetrofitClient {
         val okHttpClient = OkHttpClient.Builder()
             .addInterceptor(authInterceptor)
             .addInterceptor(loggingInterceptor)
-            .connectTimeout(20, TimeUnit.SECONDS)
+            .connectTimeout(12, TimeUnit.SECONDS)
             .readTimeout(45, TimeUnit.SECONDS)
             .writeTimeout(45, TimeUnit.SECONDS)
+            .retryOnConnectionFailure(true)
             .build()
 
         return Retrofit.Builder()
@@ -45,3 +46,6 @@ object RetrofitClient {
             .create(CoachApiService::class.java)
     }
 }
+
+
+

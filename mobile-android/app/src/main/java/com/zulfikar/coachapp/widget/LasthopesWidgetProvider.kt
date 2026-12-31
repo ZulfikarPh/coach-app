@@ -1,4 +1,4 @@
-package com.zulfikar.coachapp.widget
+﻿package com.zulfikar.coachapp.widget
 
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
@@ -18,26 +18,41 @@ class LasthopesWidgetProvider : AppWidgetProvider() {
         val missionText = prefs.getString(KEY_MISSION, "Misi: Belum dijadwalkan") ?: "Misi: Belum dijadwalkan"
         val goalText = prefs.getString(KEY_GOAL, "Goal: -") ?: "Goal: -"
 
-        val launchIntent = Intent(context, MainActivity::class.java)
-        val pendingIntent = PendingIntent.getActivity(
-            context, 0, launchIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
+        val openToday = buildTabIntent(context, 100, "today")
+        val openGuide = buildTabIntent(context, 101, "guide")
+        val openCoach = buildTabIntent(context, 102, "coach")
 
         appWidgetIds.forEach { appWidgetId ->
             val views = RemoteViews(context.packageName, R.layout.widget_lasthopes).apply {
                 setTextViewText(R.id.widget_readiness, readinessText)
                 setTextViewText(R.id.widget_mission, missionText)
                 setTextViewText(R.id.widget_goal, goalText)
-                setOnClickPendingIntent(R.id.widget_brand, pendingIntent)
-                setOnClickPendingIntent(R.id.widget_readiness, pendingIntent)
-                setOnClickPendingIntent(R.id.widget_mission, pendingIntent)
-                setOnClickPendingIntent(R.id.widget_goal, pendingIntent)
+                setOnClickPendingIntent(R.id.widget_brand, openToday)
+                setOnClickPendingIntent(R.id.widget_readiness, openToday)
+                setOnClickPendingIntent(R.id.widget_mission, openCoach)
+                setOnClickPendingIntent(R.id.widget_goal, openGuide)
+                setOnClickPendingIntent(R.id.widget_btn_guide, openGuide)
+                setOnClickPendingIntent(R.id.widget_btn_coach, openCoach)
             }
             appWidgetManager.updateAppWidget(appWidgetId, views)
         }
     }
 
+    private fun buildTabIntent(context: Context, requestCode: Int, tab: String): PendingIntent {
+        val intent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            putExtra(EXTRA_OPEN_TAB, tab)
+        }
+        return PendingIntent.getActivity(
+            context,
+            requestCode,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+    }
+
     companion object {
+        const val EXTRA_OPEN_TAB = "open_tab"
         private const val PREFS_NAME = "lasthopes_widget_prefs"
         private const val KEY_READINESS = "readiness_text"
         private const val KEY_MISSION = "mission_text"
@@ -62,3 +77,4 @@ class LasthopesWidgetProvider : AppWidgetProvider() {
         }
     }
 }
+

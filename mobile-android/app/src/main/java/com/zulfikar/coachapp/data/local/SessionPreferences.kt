@@ -57,7 +57,7 @@ class SessionPreferences(private val context: Context) {
     }
 
     companion object {
-        const val DEFAULT_BASE_URL = "http://10.0.2.2:8000/api/"
+        const val DEFAULT_BASE_URL = "https://coach.lasthopes.store/api/"
         private val KEY_TOKEN = stringPreferencesKey("auth_token")
         private val KEY_BASE_URL = stringPreferencesKey("base_url")
         private val KEY_REMINDER_ENABLED = booleanPreferencesKey("morning_reminder_enabled")

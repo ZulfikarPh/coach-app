@@ -2,6 +2,7 @@ package com.zulfikar.coachapp.data.remote
 
 import okhttp3.MultipartBody
 import okhttp3.RequestBody
+import okhttp3.ResponseBody
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
@@ -110,6 +111,9 @@ interface CoachApiService {
         @Part file: MultipartBody.Part
     ): GoalGpxUploadResponse
 
+    @GET("goals/{id}/gpx")
+    suspend fun downloadGoalGpx(@Path("id") id: Int): ResponseBody
+
     @Multipart
     @POST("schedules/{id}/upload-gpx")
     suspend fun uploadScheduleGpx(
@@ -131,4 +135,14 @@ interface CoachApiService {
 
     @GET("stats/weekly-recap")
     suspend fun getWeeklyRecap(): WeeklyRecapResponse
+
+    @POST("auth/register")
+    suspend fun register(@Body request: RegisterRequest): LoginResponse
+
+    @GET("profile")
+    suspend fun getProfile(): AthleteProfileResponse
+
+    @PUT("profile")
+    suspend fun updateProfile(@Body request: AthleteProfileUpdateRequest): AthleteProfileResponse
 }
+

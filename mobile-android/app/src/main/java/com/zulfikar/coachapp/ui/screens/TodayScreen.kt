@@ -1,11 +1,10 @@
 package com.zulfikar.coachapp.ui.screens
 
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.compose.foundation.Image
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,11 +16,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.DirectionsBike
 import androidx.compose.material.icons.automirrored.filled.DirectionsRun
@@ -35,18 +38,21 @@ import androidx.compose.material.icons.filled.SelfImprovement
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.rounded.Terrain
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -60,23 +66,26 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.health.connect.client.PermissionController
-import com.zulfikar.coachapp.R
 import com.zulfikar.coachapp.data.health.HealthConnectAvailability
 import com.zulfikar.coachapp.data.health.HealthConnectManager
 import com.zulfikar.coachapp.data.remote.ReadinessDto
 import com.zulfikar.coachapp.data.remote.ScheduledSessionDto
 import com.zulfikar.coachapp.ui.MainUiState
+import com.zulfikar.coachapp.ui.components.BrandWordmark
 import com.zulfikar.coachapp.ui.components.CoachCard
+import com.zulfikar.coachapp.ui.components.NutritionSummaryCard
 import com.zulfikar.coachapp.ui.components.LoadingStateColumn
 import com.zulfikar.coachapp.ui.components.SportBadge
+import com.zulfikar.coachapp.ui.theme.AthleticLime
+import com.zulfikar.coachapp.ui.theme.LocalCoachDarkTheme
 import com.zulfikar.coachapp.ui.theme.CoachGreenContainer
-import com.zulfikar.coachapp.ui.theme.CoachGreenPrimary
 import com.zulfikar.coachapp.ui.theme.CoachOnGreenContainer
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -95,6 +104,10 @@ fun TodayScreen(
     onAskCoach: () -> Unit,
     onGoToPlan: () -> Unit,
     onOpenGoals: () -> Unit,
+    onOpenProfile: () -> Unit = {},
+    isDarkTheme: Boolean = true,
+    onToggleDarkTheme: (Boolean) -> Unit = {},
+    onRefresh: () -> Unit = {},
     onLogout: () -> Unit
 ) {
     val scope = rememberCoroutineScope()
@@ -115,58 +128,107 @@ fun TodayScreen(
     val checkedInToday = dashboard?.latestCheckin?.checkinDate == todayStr && latestEnergy != null
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            TopAppBar(
-                title = {
-                    Image(
-                        painter = painterResource(id = R.drawable.logo_lasthopes_coach),
-                        contentDescription = "lasthopes.coach",
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.height(24.dp)
-                    )
-                },
-                actions = {
-                    IconButton(
-                        enabled = !uiState.isSyncingHealth,
-                        onClick = {
-                            when (val av = healthConnectManager.checkAvailability()) {
-                                is HealthConnectAvailability.Unavailable -> onHealthSyncError(av.message)
-                                HealthConnectAvailability.Available -> {
-                                    scope.launch {
-                                        val hasAny = try { healthConnectManager.hasAnyPermission() } catch (_: Exception) { false }
-                                        if (hasAny) onSyncHealthConnect()
-                                        else permissionLauncher.launch(healthConnectManager.requiredPermissions)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.background)
+                    .statusBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                BrandWordmark(isDarkTheme = LocalCoachDarkTheme.current, height = 24.dp)
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        modifier = Modifier.size(38.dp)
+                    ) {
+                        IconButton(
+                            enabled = !uiState.isSyncingHealth,
+                            onClick = {
+                                when (val av = healthConnectManager.checkAvailability()) {
+                                    is HealthConnectAvailability.Unavailable -> onHealthSyncError(av.message)
+                                    HealthConnectAvailability.Available -> {
+                                        scope.launch {
+                                            val hasAny = try { healthConnectManager.hasAnyPermission() } catch (_: Exception) { false }
+                                            if (hasAny) onSyncHealthConnect()
+                                            else permissionLauncher.launch(healthConnectManager.requiredPermissions)
+                                        }
                                     }
                                 }
                             }
-                        }
-                    ) {
-                        if (uiState.isSyncingHealth) {
-                            CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
-                        } else {
-                            Icon(Icons.Default.Sync, contentDescription = "Sync Health")
+                        ) {
+                            if (uiState.isSyncingHealth) {
+                                CircularProgressIndicator(
+                                    strokeWidth = 2.dp,
+                                    color = AthleticLime,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            } else {
+                                Icon(
+                                    Icons.Default.Sync,
+                                    contentDescription = "Sync Health",
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
                         }
                     }
-                    IconButton(onClick = onLogout) {
-                        Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = "Logout")
+                                        Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        modifier = Modifier.size(38.dp)
+                    ) {
+                        IconButton(onClick = { onToggleDarkTheme(!isDarkTheme) }) {
+                            Icon(
+                                imageVector = if (isDarkTheme) Icons.Default.LightMode else Icons.Default.DarkMode,
+                                contentDescription = if (isDarkTheme) "Ganti ke Mode Terang" else "Ganti ke Mode Gelap",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        modifier = Modifier.size(38.dp)
+                    ) {
+                        IconButton(onClick = onLogout) {
+                            Icon(
+                                Icons.AutoMirrored.Filled.Logout,
+                                contentDescription = "Logout",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
                     }
                     Box(
                         modifier = Modifier
-                            .padding(end = 12.dp)
-                            .size(34.dp)
+                            .size(38.dp)
                             .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primary),
+                            .background(AthleticLime)
+                            .clickable(onClick = onOpenProfile),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = uiState.userName.firstOrNull()?.uppercase() ?: "Z",
-                            color = Color.White,
-                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.background,
+                            fontWeight = FontWeight.ExtraBold,
                             style = MaterialTheme.typography.labelLarge
                         )
                     }
                 }
-            )
+            }
         }
     ) { innerPadding ->
         if (uiState.isLoadingDashboard && dashboard == null) {
@@ -176,11 +238,16 @@ fun TodayScreen(
             return@Scaffold
         }
 
-        LazyColumn(
+        PullToRefreshBox(
+            isRefreshing = uiState.isLoadingDashboard,
+            onRefresh = onRefresh,
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding),
-            contentPadding = PaddingValues(16.dp),
+                .padding(innerPadding)
+        ) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             if (!uiState.healthSyncError.isNullOrBlank()) {
@@ -190,32 +257,38 @@ fun TodayScreen(
                 item(key = "today_dash_err") { ErrorBanner(uiState.dashboardError) }
             }
 
-            // 1. Compact Hero Readiness Card
+            // 1. Hero Readiness Card
             item(key = "today_readiness") {
                 TodayReadinessHero(readiness = dashboard?.readiness)
             }
 
-            // 2. Quick Check-in Bar (collapses into green badge once filled today)
+            // 2. Quick Check-in Bar
             item(key = "today_quick_checkin") {
                 if (checkedInToday) {
                     val c = dashboard!!.latestCheckin!!
                     val energyDisplay = uiState.checkinSuccess?.takeIf { it.checkinDate == todayStr }?.energyScore ?: c.energyScore
                     Surface(
-                        color = CoachGreenContainer,
-                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(1.dp, AthleticLime.copy(alpha = 0.25f)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Icon(Icons.Default.CheckCircle, contentDescription = null, tint = CoachOnGreenContainer, modifier = Modifier.size(18.dp))
+                            Icon(
+                                Icons.Default.CheckCircle,
+                                contentDescription = null,
+                                tint = AthleticLime,
+                                modifier = Modifier.size(18.dp)
+                            )
                             Text(
-                                text = "Check-in hari ini selesai · DOMS ${c.domsScore} · Tangga ${c.stairsPain} · Energi ${energyDisplay ?: "-"}",
+                                text = "Check-in selesai · DOMS ${c.domsScore} · Tangga ${c.stairsPain} · Energi ${energyDisplay ?: "-"}",
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.SemiBold,
-                                color = CoachOnGreenContainer
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
                             )
                         }
                     }
@@ -239,40 +312,70 @@ fun TodayScreen(
             }
 
             // 4. Compact 2-Column Grid: Active Goal + Streak & 7d Volume
+            item(key = "today_nutrition") {
+                NutritionSummaryCard(
+                    profile = uiState.athleteProfile,
+                    hasSessionToday = dashboard?.todaySchedule?.let { !it.sportType.equals("rest", true) && !it.title.contains("rest", true) } ?: false,
+                    onOpenProfile = onOpenProfile
+                )
+            }
             item(key = "today_bottom_grid") {
                 val goal = dashboard?.activeGoal
                 val streak = dashboard?.streakDays ?: 0
                 val vol7d = dashboard?.stats7d?.totalDistanceKm ?: 0.0
 
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
                     CoachCard(
                         modifier = Modifier
                             .weight(1f)
                             .clickable { onOpenGoals() }
                     ) {
-                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                    Icon(Icons.Rounded.Terrain, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
-                                    Text("Goal Aktif", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.Terrain,
+                                        contentDescription = null,
+                                        tint = AthleticLime,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Text(
+                                        "Goal Aktif",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
                                 }
                                 goal?.trainingPhase?.let { phase ->
-                                    Surface(shape = RoundedCornerShape(999.dp), color = CoachGreenContainer) {
+                                    Surface(shape = RoundedCornerShape(999.dp), color = MaterialTheme.colorScheme.primaryContainer) {
                                         Text(
                                             text = phase.uppercase(Locale.getDefault()),
                                             style = MaterialTheme.typography.labelSmall,
                                             fontWeight = FontWeight.Bold,
-                                            color = CoachOnGreenContainer,
-                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                            color = AthleticLime,
+                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                                         )
                                     }
                                 }
                             }
-                            Text(goal?.title ?: "Belum diset", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text(
+                                text = goal?.title ?: "Belum diset",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
                             val targetSummary = listOfNotNull(
                                 goal?.daysRemaining?.let { if (it >= 0) "H-$it hari" else "Selesai" },
                                 goal?.targetDistanceKm?.let { String.format(Locale.US, "%.0f km", it) },
@@ -281,29 +384,51 @@ fun TodayScreen(
                             Text(
                                 text = targetSummary.ifBlank { "Ketuk untuk kelola goal" },
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary
+                                color = AthleticLime
                             )
                             goal?.raceReadinessScore?.let { rr ->
                                 Text(
                                     text = "Race Readiness: $rr%",
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
-                                    color = CoachOnGreenContainer
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         }
                     }
+
                     CoachCard(modifier = Modifier.weight(1f)) {
-                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Icon(Icons.Default.LocalFireDepartment, contentDescription = null, tint = Color(0xFFD97706), modifier = Modifier.size(18.dp))
-                                Text("Streak & 7 Hari", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    Icons.Default.LocalFireDepartment,
+                                    contentDescription = null,
+                                    tint = Color(0xFFF59E0B),
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    "Streak & 7 Hari",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
-                            Text("$streak hari", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text(
+                                text = "$streak hari",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
                             Text(
                                 text = String.format(Locale.US, "Vol: %.1f km", vol7d),
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = AthleticLime,
+                                fontWeight = FontWeight.SemiBold
                             )
                         }
                     }
@@ -313,52 +438,72 @@ fun TodayScreen(
     }
 }
 
+}
+
 @Composable
 private fun TodayReadinessHero(readiness: ReadinessDto?) {
+    val isGreen = readiness?.zone == "green"
     val gradient = when (readiness?.zone) {
-        "green" -> Brush.linearGradient(listOf(Color(0xFF004D40), Color(0xFF00897B)))
-        "red" -> Brush.linearGradient(listOf(Color(0xFFB91C1C), Color(0xFFEF4444)))
+        "green" -> Brush.linearGradient(listOf(AthleticLime, Color(0xFF8CD62B)))
+        "red" -> Brush.linearGradient(listOf(Color(0xFF991B1B), Color(0xFFDC2626)))
         "yellow" -> Brush.linearGradient(listOf(Color(0xFFB45309), Color(0xFFF59E0B)))
-        else -> Brush.linearGradient(listOf(Color(0xFF004D40), Color(0xFF00695C)))
+        else -> Brush.linearGradient(listOf(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.surface))
     }
+    val contentColor = if (isGreen) MaterialTheme.colorScheme.background else Color.White
+    val pillBg = if (isGreen) MaterialTheme.colorScheme.background else Color.Black.copy(alpha = 0.25f)
+    val pillText = if (isGreen) AthleticLime else Color.White
+
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
+            .clip(RoundedCornerShape(24.dp))
             .background(gradient)
-            .padding(18.dp)
+            .padding(20.dp)
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Readiness", style = MaterialTheme.typography.labelLarge, color = Color.White.copy(alpha = 0.9f))
-                Surface(shape = RoundedCornerShape(999.dp), color = Color.White.copy(alpha = 0.22f)) {
+                Text(
+                    "Readiness Hari Ini",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = contentColor.copy(alpha = 0.85f)
+                )
+                Surface(shape = RoundedCornerShape(999.dp), color = pillBg) {
                     Text(
                         text = readiness?.recommendation?.replace('_', ' ')?.uppercase(Locale.getDefault()) ?: "CHECK-IN",
                         style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                        fontWeight = FontWeight.ExtraBold,
+                        color = pillText,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
                     )
                 }
             }
-            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(
+                verticalAlignment = Alignment.Bottom,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
                 Text(
                     text = readiness?.score?.toString() ?: "--",
-                    fontSize = 44.sp,
-                    lineHeight = 46.sp,
+                    fontSize = 48.sp,
+                    lineHeight = 50.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    color = Color.White
+                    color = contentColor
                 )
-                Text("/ 100", style = MaterialTheme.typography.titleSmall, color = Color.White.copy(alpha = 0.85f), modifier = Modifier.padding(bottom = 8.dp))
+                Text(
+                    "/ 100",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = contentColor.copy(alpha = 0.78f),
+                    modifier = Modifier.padding(bottom = 8.dp)
+                )
             }
             Text(
                 text = readiness?.message ?: "Isi check-in singkat di bawah untuk menghitung readiness hari ini.",
                 style = MaterialTheme.typography.bodySmall,
-                color = Color.White.copy(alpha = 0.95f)
+                color = contentColor.copy(alpha = 0.92f)
             )
         }
     }
@@ -374,46 +519,117 @@ private fun QuickCheckinCard(isSubmitting: Boolean, onSave: (Int, Int, Int, List
     var selectedAreas by rememberSaveable { mutableStateOf(listOf<String>()) }
 
     CoachCard {
-        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Quick Check-in Hari Ini", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-            MiniSlider("DOMS", doms) { doms = it }
-            MiniSlider("Nyeri Tangga", stairs) { stairs = it }
-            MiniSlider("Energi", energy) { energy = it }
-            Text("Area Nyeri (opsional)", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                "Quick Check-in Hari Ini",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            MiniSlider("DOMS", doms, isInverse = true) { doms = it }
+            MiniSlider("Nyeri Tangga", stairs, isInverse = true) { stairs = it }
+            MiniSlider("Energi", energy, isInverse = false) { energy = it }
+            Text(
+                "Area Nyeri (opsional)",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
             Row(
-                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 PAIN_AREAS.forEach { area ->
-                    val selected = area.lowercase(Locale.getDefault()) in selectedAreas
+                    val key = area.lowercase(Locale.getDefault())
+                    val selected = key in selectedAreas
                     FilterChip(
                         selected = selected,
                         onClick = {
-                            val key = area.lowercase(Locale.getDefault())
                             selectedAreas = if (selected) selectedAreas - key else selectedAreas + key
                         },
-                        label = { Text(area, style = MaterialTheme.typography.labelSmall) }
+                        shape = RoundedCornerShape(999.dp),
+                        colors = FilterChipDefaults.filterChipColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                            labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            selectedContainerColor = AthleticLime,
+                            selectedLabelColor = MaterialTheme.colorScheme.background
+                        ),
+                        border = FilterChipDefaults.filterChipBorder(
+                            enabled = true,
+                            selected = selected,
+                            borderColor = MaterialTheme.colorScheme.outline,
+                            selectedBorderColor = AthleticLime
+                        ),
+                        label = { Text(area, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold) }
                     )
                 }
             }
             Button(
                 onClick = { onSave(doms.roundToInt(), stairs.roundToInt(), energy.roundToInt(), selectedAreas) },
                 enabled = !isSubmitting,
-                modifier = Modifier.fillMaxWidth().height(42.dp),
-                shape = RoundedCornerShape(12.dp)
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp),
+                shape = RoundedCornerShape(999.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = AthleticLime,
+                    contentColor = MaterialTheme.colorScheme.background
+                )
             ) {
-                Text(if (isSubmitting) "Menyimpan..." else "Simpan Check-in", fontWeight = FontWeight.SemiBold)
+                Text(
+                    if (isSubmitting) "Menyimpan..." else "Simpan Check-in",
+                    fontWeight = FontWeight.Bold
+                )
             }
         }
     }
 }
 
 @Composable
-private fun MiniSlider(label: String, value: Float, onChange: (Float) -> Unit) {
+private fun MiniSlider(label: String, value: Float, isInverse: Boolean, onChange: (Float) -> Unit) {
+    val activeColor = if (isInverse) {
+        when {
+            value <= 3f -> AthleticLime
+            value <= 6f -> Color(0xFFF59E0B)
+            else -> Color(0xFFEF4444)
+        }
+    } else {
+        when {
+            value >= 7f -> AthleticLime
+            value >= 4f -> Color(0xFFF59E0B)
+            else -> Color(0xFFEF4444)
+        }
+    }
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-        Text(label, style = MaterialTheme.typography.labelMedium, modifier = Modifier.width(88.dp))
-        Slider(value = value, onValueChange = onChange, valueRange = 1f..10f, steps = 8, modifier = Modifier.weight(1f))
-        Text("${value.roundToInt()}", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, modifier = Modifier.width(24.dp))
+        Text(
+            label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.width(92.dp)
+        )
+        Slider(
+            value = value,
+            onValueChange = onChange,
+            valueRange = 1f..10f,
+            steps = 8,
+            colors = SliderDefaults.colors(
+                thumbColor = activeColor,
+                activeTrackColor = activeColor,
+                inactiveTrackColor = MaterialTheme.colorScheme.surfaceVariant
+            ),
+            modifier = Modifier.weight(1f)
+        )
+        Text(
+            "${value.roundToInt()}",
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Bold,
+            color = activeColor,
+            modifier = Modifier.width(24.dp)
+        )
     }
 }
 
@@ -426,13 +642,33 @@ private fun TodayMissionCard(
     onGoToPlan: () -> Unit
 ) {
     CoachCard {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("Misi Hari Ini", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                TextButton(onClick = onAskCoach, contentPadding = PaddingValues(horizontal = 8.dp)) {
-                    Text("Tanya Coach")
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    "Misi Hari Ini",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                TextButton(
+                    onClick = onAskCoach,
+                    contentPadding = PaddingValues(horizontal = 8.dp),
+                    colors = ButtonDefaults.textButtonColors(contentColor = AthleticLime)
+                ) {
+                    Text("Tanya Coach", fontWeight = FontWeight.SemiBold)
                     Spacer(modifier = Modifier.width(4.dp))
-                    Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Icon(
+                        Icons.AutoMirrored.Filled.ArrowForward,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
                 }
             }
             if (session == null) {
@@ -443,44 +679,97 @@ private fun TodayMissionCard(
                 )
                 Button(
                     onClick = onGoToPlan,
-                    modifier = Modifier.fillMaxWidth().height(44.dp),
-                    shape = RoundedCornerShape(12.dp)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp),
+                    shape = RoundedCornerShape(999.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = AthleticLime,
+                        contentColor = MaterialTheme.colorScheme.background
+                    )
                 ) {
-                    Text("Buka Plan", fontWeight = FontWeight.SemiBold)
+                    Text("Buka Plan", fontWeight = FontWeight.Bold)
                 }
             } else {
                 val isDone = session.status == "completed"
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                val isRest = session.sportType.equals("rest", ignoreCase = true)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
                     Box(
-                        modifier = Modifier.size(44.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
+                        modifier = Modifier
+                            .size(46.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primaryContainer),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(todaySportIcon(session.sportType), contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                        Icon(
+                            todaySportIcon(session.sportType),
+                            contentDescription = null,
+                            tint = AthleticLime,
+                            modifier = Modifier.size(22.dp)
+                        )
                     }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(session.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            session.title,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             SportBadge(session.sportType)
                             val target = listOfNotNull(
                                 session.targetDistanceKm?.let { String.format(Locale.US, "%.1f km", it) },
                                 session.targetDurationMin?.let { "$it mnt" },
                                 session.targetHrMax?.let { "≤$it bpm" }
                             ).joinToString(" · ")
-                            if (target.isNotBlank()) Text(target, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (target.isNotBlank()) {
+                                Text(
+                                    target,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                     }
                 }
-                if (!activeGearName.isNullOrBlank()) {
-                    Text("Saran gear: $activeGearName", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                if (!isRest && !activeGearName.isNullOrBlank()) {
+                    Text(
+                        "Saran gear: $activeGearName",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = AthleticLime
+                    )
                 }
                 Button(
                     onClick = { onMarkDone(session) },
-                    modifier = Modifier.fillMaxWidth().height(48.dp),
-                    shape = RoundedCornerShape(12.dp)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp),
+                    shape = RoundedCornerShape(999.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (isDone) MaterialTheme.colorScheme.surfaceVariant else AthleticLime,
+                        contentColor = if (isDone) AthleticLime else MaterialTheme.colorScheme.background
+                    ),
+                    border = if (isDone) BorderStroke(1.dp, AthleticLime.copy(alpha = 0.5f)) else null
                 ) {
-                    Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(
+                        Icons.Default.CheckCircle,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text(if (isDone) "Sudah Selesai ✓ (Batalkan)" else "Tandai Selesai", fontWeight = FontWeight.SemiBold)
+                    Text(
+                        if (isDone) "Sudah Selesai ✓ (Batalkan)" else "Tandai Selesai",
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             }
         }

@@ -1,13 +1,18 @@
 package com.zulfikar.coachapp.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -42,6 +47,7 @@ import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.rounded.Terrain
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -51,15 +57,18 @@ import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -74,12 +83,18 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.zulfikar.coachapp.data.remote.ActiveGoalDto
 import com.zulfikar.coachapp.data.remote.ActivityListItemDto
+import com.zulfikar.coachapp.data.remote.CardiacDriftItemDto
 import com.zulfikar.coachapp.data.remote.CoachEvaluateResponse
 import com.zulfikar.coachapp.data.remote.GearDto
 import com.zulfikar.coachapp.data.remote.ReadinessDto
@@ -92,11 +107,21 @@ import com.zulfikar.coachapp.ui.components.EmptyStateCard
 import com.zulfikar.coachapp.ui.components.LoadingStateColumn
 import com.zulfikar.coachapp.ui.components.SportBadge
 import com.zulfikar.coachapp.ui.components.StatusBannerError
-import com.zulfikar.coachapp.ui.theme.CoachAmberContainer
-import com.zulfikar.coachapp.ui.theme.CoachGreenContainer
-import com.zulfikar.coachapp.ui.theme.CoachGreenPrimary
-import com.zulfikar.coachapp.ui.theme.CoachOnAmberContainer
-import com.zulfikar.coachapp.ui.theme.CoachOnGreenContainer
+import com.zulfikar.coachapp.ui.theme.AthleticBackground
+import com.zulfikar.coachapp.ui.theme.AthleticLime
+import com.zulfikar.coachapp.ui.theme.AthleticLimeContainer
+import com.zulfikar.coachapp.ui.theme.AthleticOnLime
+import com.zulfikar.coachapp.ui.theme.AthleticOutline
+import com.zulfikar.coachapp.ui.theme.AthleticSurface
+import com.zulfikar.coachapp.ui.theme.AthleticSurfaceElevated
+import com.zulfikar.coachapp.ui.theme.AthleticTextPrimary
+import com.zulfikar.coachapp.ui.theme.AthleticTextSecondary
+import com.zulfikar.coachapp.ui.theme.MetricTextStyle
+import com.zulfikar.coachapp.ui.theme.StatusCaution
+import com.zulfikar.coachapp.ui.theme.StatusCautionContainer
+import com.zulfikar.coachapp.ui.theme.StatusHighRisk
+import com.zulfikar.coachapp.ui.theme.StatusHighRiskContainer
+import com.zulfikar.coachapp.ui.theme.StatusOptimal
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
@@ -123,31 +148,46 @@ fun DashboardScreen(
     var contextNote by rememberSaveable { mutableStateOf("") }
     var showAddSchedule by remember { mutableStateOf(false) }
     var editingSession by remember { mutableStateOf<ScheduledSessionDto?>(null) }
+    var selectedDateIso by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
     val todayFormatted = remember {
         LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE, d MMM yyyy", Locale.forLanguageTag("id-ID")))
     }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                    titleContentColor = MaterialTheme.colorScheme.onSurface
+                ),
                 title = {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
                         Box(
                             modifier = Modifier
-                                .size(38.dp)
+                                .size(40.dp)
                                 .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primary),
+                                .background(MaterialTheme.colorScheme.surface)
+                                .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 text = uiState.userName.firstOrNull()?.uppercase() ?: "Z",
-                                color = Color.White,
-                                fontWeight = FontWeight.Bold,
+                                color = AthleticLime,
+                                fontWeight = FontWeight.ExtraBold,
                                 style = MaterialTheme.typography.titleMedium
                             )
                         }
                         Column {
-                            Text("Dashboard", fontWeight = FontWeight.Bold)
+                            Text(
+                                text = "Halo, ${uiState.userName}",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
                             Text(
                                 text = todayFormatted,
                                 style = MaterialTheme.typography.labelSmall,
@@ -157,11 +197,29 @@ fun DashboardScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = onRefresh, enabled = !uiState.isLoadingDashboard) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Refresh")
+                    IconButton(
+                        onClick = onRefresh,
+                        enabled = !uiState.isLoadingDashboard,
+                        colors = IconButtonDefaults.iconButtonColors(
+                            containerColor = MaterialTheme.colorScheme.surface,
+                            contentColor = MaterialTheme.colorScheme.onSurface
+                        ),
+                        modifier = Modifier.size(40.dp)
+                    ) {
+                        Icon(Icons.Default.Refresh, contentDescription = "Refresh", modifier = Modifier.size(20.dp))
                     }
-                    IconButton(onClick = onLogout) {
-                        Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = "Logout")
+                    Spacer(modifier = Modifier.width(6.dp))
+                    IconButton(
+                        onClick = onLogout,
+                        colors = IconButtonDefaults.iconButtonColors(
+                            containerColor = MaterialTheme.colorScheme.surface,
+                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                        ),
+                        modifier = Modifier
+                            .padding(end = 8.dp)
+                            .size(40.dp)
+                    ) {
+                        Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = "Logout", modifier = Modifier.size(18.dp))
                     }
                 }
             )
@@ -181,11 +239,13 @@ fun DashboardScreen(
             return@Scaffold
         }
 
+        val upcomingSessions = dashboard?.upcomingSessions.orEmpty()
+
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
-            contentPadding = PaddingValues(16.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             if (!uiState.dashboardError.isNullOrBlank()) {
@@ -195,8 +255,9 @@ fun DashboardScreen(
             if (!uiState.coachApplyMessage.isNullOrBlank()) {
                 item(key = "dash_apply_msg") {
                     Surface(
-                        color = CoachGreenContainer,
-                        shape = RoundedCornerShape(14.dp),
+                        color = AthleticLimeContainer,
+                        shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(1.dp, AthleticLime.copy(alpha = 0.35f)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
@@ -207,84 +268,165 @@ fun DashboardScreen(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                                Icon(Icons.Default.CheckCircle, contentDescription = null, tint = CoachOnGreenContainer, modifier = Modifier.size(18.dp))
+                                Icon(Icons.Default.CheckCircle, contentDescription = null, tint = AthleticLime, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Text(uiState.coachApplyMessage, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = CoachOnGreenContainer)
+                                Text(
+                                    uiState.coachApplyMessage,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = AthleticLime
+                                )
                             }
-                            TextButton(onClick = onDismissApplyMessage) { Text("OK") }
+                            TextButton(onClick = onDismissApplyMessage) {
+                                Text("OK", color = AthleticLime, fontWeight = FontWeight.Bold)
+                            }
                         }
                     }
                 }
             }
 
-            // Hero Readiness Card (Gradient)
+            // Hero Readiness Card (Solid Lime #A4EB3F)
             dashboard?.readiness?.let { readiness ->
                 item(key = "readiness_hero") {
                     ReadinessHeroCard(readiness = readiness)
                 }
             }
 
-            // Active Goal Card with Terrain Icon
-            dashboard?.activeGoal?.let { goal ->
-                item(key = "active_goal_card") { ActiveGoalCard(goal = goal) }
+            // 7-Day Horizontal Calendar Strip
+            item(key = "calendar_strip") {
+                val scheduledDates = upcomingSessions.map { it.scheduledDate.take(10) }.toSet()
+                WeekCalendarStrip(
+                    selectedDateIso = selectedDateIso,
+                    scheduledDates = scheduledDates,
+                    onSelectDate = { selectedDateIso = it }
+                )
             }
 
-            // Modern 2-column Analytics Grid
-            item(key = "analytics_grid") {
+            // Rounded Bar Chart Volume 7 Hari (Compose Canvas)
+            item(key = "volume_7d_chart") {
+                Volume7dBarChartCard(
+                    activities = uiState.activities,
+                    fallbackTotalKm = dashboard?.stats7d?.totalDistanceKm
+                )
+            }
+
+            // Bento Metric Grid + PB Row
+            item(key = "bento_metrics") {
                 val stats = dashboard?.stats7d
                 val acwr = dashboard?.analytics?.acwr
-                val drift = dashboard?.analytics?.cardiacDrift?.firstOrNull()
+                val driftList = dashboard?.analytics?.cardiacDrift.orEmpty()
                 val pb = dashboard?.analytics?.personalBests
 
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        MetricGridCard(
-                            title = "Volume 7 Hari",
-                            value = stats?.let { String.format(Locale.US, "%.2f km", it.totalDistanceKm) } ?: "-",
-                            subtitle = stats?.let { "${it.runCount}x lari · Z2 ≤${it.maxHrCapZone2}" } ?: "-",
-                            icon = Icons.AutoMirrored.Filled.DirectionsRun,
-                            modifier = Modifier.weight(1f)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Max),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        // Left tall card: Sparkline chart
+                        SparklineMetricCard(
+                            driftList = driftList,
+                            activities = uiState.activities,
+                            modifier = Modifier
+                                .weight(1.08f)
+                                .fillMaxHeight()
                         )
-                        MetricGridCard(
-                            title = "ACWR",
-                            value = acwr?.ratio?.let { String.format(Locale.US, "%.2f", it) } ?: "-",
-                            subtitle = when (acwr?.status) {
+
+                        // Right stacked cards: ACWR & Volume 7 Hari
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            val acwrColor = when (acwr?.status) {
+                                "optimal" -> StatusOptimal
+                                "high_risk" -> StatusHighRisk
+                                else -> StatusCaution
+                            }
+                            val acwrLabel = when (acwr?.status) {
                                 "optimal" -> "OPTIMAL"
-                                "high_risk" -> "RISIKO TINGGI"
-                                else -> "RENDAH"
-                            },
-                            icon = Icons.AutoMirrored.Filled.TrendingUp,
-                            modifier = Modifier.weight(1f)
-                        )
+                                "high_risk" -> "HIGH RISK"
+                                else -> "CAUTION"
+                            }
+                            CoachCard {
+                                Column(
+                                    modifier = Modifier.padding(14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            Icon(Icons.AutoMirrored.Filled.TrendingUp, contentDescription = null, modifier = Modifier.size(14.dp), tint = acwrColor)
+                                            Text("ACWR", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                        Surface(
+                                            shape = RoundedCornerShape(999.dp),
+                                            color = acwrColor.copy(alpha = 0.16f)
+                                        ) {
+                                            Text(
+                                                text = acwrLabel,
+                                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                                                fontWeight = FontWeight.Bold,
+                                                color = acwrColor,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                            )
+                                        }
+                                    }
+                                    Text(
+                                        text = acwr?.ratio?.let { String.format(Locale.US, "%.2f", it) } ?: "-",
+                                        style = MetricTextStyle.copy(fontSize = 24.sp, lineHeight = 28.sp),
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                            }
+
+                            CoachCard {
+                                Column(
+                                    modifier = Modifier.padding(14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Icon(Icons.AutoMirrored.Filled.DirectionsRun, contentDescription = null, modifier = Modifier.size(14.dp), tint = AthleticLime)
+                                        Text("Volume 7 Hari", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    Text(
+                                        text = stats?.let { String.format(Locale.US, "%.1f km", it.totalDistanceKm) } ?: "-",
+                                        style = MetricTextStyle.copy(fontSize = 22.sp, lineHeight = 26.sp),
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = stats?.let { "${it.runCount}x lari · Z2 ≤${it.maxHrCapZone2}" } ?: "-",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
                     }
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        MetricGridCard(
-                            title = "Cardiac Drift",
-                            value = drift?.let { "${if (it.driftBpm >= 0) "+" else ""}${it.driftBpm} bpm" } ?: "-",
-                            subtitle = drift?.let { String.format(Locale.US, "%s%.1f%% · %d→%d", if (it.driftPct >= 0) "+" else "", it.driftPct, it.first2kmAvgHr, it.avgHr) } ?: "Belum ada data HR",
-                            icon = Icons.Default.Favorite,
-                            modifier = Modifier.weight(1f)
-                        )
-                        MetricGridCard(
+
+                    // Personal Best Row
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        PbMiniCard(
                             title = "Long Run PB",
-                            value = pb?.longestRun?.let { String.format(Locale.US, "%.2f km", it.distanceKm) } ?: "-",
+                            value = pb?.longestRun?.let { String.format(Locale.US, "%.1f km", it.distanceKm) } ?: "-",
                             subtitle = pb?.longestRun?.avgPaceSecPerKm?.let { formatPaceShort(it) } ?: "-",
                             icon = Icons.Default.EmojiEvents,
                             modifier = Modifier.weight(1f)
                         )
-                    }
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        MetricGridCard(
+                        PbMiniCard(
                             title = "PB 5K",
                             value = pb?.best5k?.avgPaceSecPerKm?.let { formatPaceShort(it) } ?: "-",
-                            subtitle = pb?.best5k?.activityDate ?: "Belum tercapai",
+                            subtitle = pb?.best5k?.activityDate?.take(10) ?: "Belum ada",
                             icon = Icons.Default.Speed,
                             modifier = Modifier.weight(1f)
                         )
-                        MetricGridCard(
+                        PbMiniCard(
                             title = "PB 10K",
                             value = pb?.best10k?.avgPaceSecPerKm?.let { formatPaceShort(it) } ?: "-",
-                            subtitle = pb?.best10k?.activityDate ?: "Belum tercapai",
+                            subtitle = pb?.best10k?.activityDate?.take(10) ?: "Belum ada",
                             icon = Icons.Default.Speed,
                             modifier = Modifier.weight(1f)
                         )
@@ -292,9 +434,9 @@ fun DashboardScreen(
                 }
             }
 
-            // Mini 7-Day Volume Bar Chart (Compose Canvas)
-            item(key = "volume_7d_chart") {
-                Volume7dBarChartCard(activities = uiState.activities)
+            // Active Goal Card
+            dashboard?.activeGoal?.let { goal ->
+                item(key = "active_goal_card") { ActiveGoalCard(goal = goal) }
             }
 
             // Gemini Coach Card
@@ -310,23 +452,34 @@ fun DashboardScreen(
                 )
             }
 
-            // Upcoming Sessions Header + Add Button
+            // Upcoming Sessions Header + Pill Add Button
             item(key = "schedule_header") {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Jadwal Terdekat", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    OutlinedButton(onClick = { showAddSchedule = true }) {
+                    Text(
+                        "Jadwal Terdekat",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    OutlinedButton(
+                        onClick = { showAddSchedule = true },
+                        shape = RoundedCornerShape(999.dp),
+                        border = BorderStroke(1.dp, AthleticLime.copy(alpha = 0.5f)),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = AthleticLime),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
+                    ) {
                         Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Tambah Jadwal")
+                        Text("Tambah Jadwal", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                     }
                 }
             }
 
-            if (dashboard?.upcomingSessions.isNullOrEmpty()) {
+            if (upcomingSessions.isEmpty()) {
                 item(key = "schedule_empty") {
                     EmptyStateCard(
                         title = "Belum ada jadwal latihan",
@@ -334,7 +487,7 @@ fun DashboardScreen(
                     )
                 }
             } else {
-                items(dashboard!!.upcomingSessions, key = { "session_${it.id}" }) { session ->
+                items(upcomingSessions, key = { "session_${it.id}" }) { session ->
                     SessionCard(
                         session = session,
                         onMarkDone = {
@@ -350,7 +503,12 @@ fun DashboardScreen(
             // Gears Summary
             item(key = "gear_header") {
                 Spacer(modifier = Modifier.height(4.dp))
-                Text("Ringkasan Gear", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(
+                    "Ringkasan Gear",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
             }
             if (dashboard?.gears.isNullOrEmpty()) {
                 item(key = "gear_empty") {
@@ -404,107 +562,149 @@ fun DashboardScreen(
 
 @Composable
 private fun ReadinessHeroCard(readiness: ReadinessDto) {
-    val gradient = when (readiness.zone) {
-        "green" -> Brush.linearGradient(listOf(Color(0xFF004D40), Color(0xFF00897B)))
-        "red" -> Brush.linearGradient(listOf(Color(0xFFB91C1C), Color(0xFFEF4444)))
-        else -> Brush.linearGradient(listOf(Color(0xFFB45309), Color(0xFFF59E0B)))
+    val pillLabel = when {
+        readiness.recommendation.contains("rest", ignoreCase = true) || readiness.zone == "red" -> "REST"
+        readiness.recommendation.contains("easy", ignoreCase = true) || readiness.zone == "yellow" -> "EASY"
+        else -> "OPTIMAL"
     }
-    val zoneLabel = when (readiness.zone) {
-        "green" -> "HIJAU"
-        "red" -> "MERAH"
-        else -> "KUNING"
+    val pillTextColor = when (readiness.zone) {
+        "red" -> StatusHighRisk
+        "yellow" -> StatusCaution
+        else -> AthleticLime
     }
 
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
-            .background(gradient)
-            .padding(20.dp)
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = AthleticLime,
+        modifier = Modifier.fillMaxWidth()
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(
+            modifier = Modifier.padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Readiness Hari Ini", style = MaterialTheme.typography.titleSmall, color = Color.White.copy(alpha = 0.9f), fontWeight = FontWeight.SemiBold)
-                Surface(shape = RoundedCornerShape(999.dp), color = Color.White.copy(alpha = 0.22f)) {
+                Text(
+                    text = "Readiness Hari Ini",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = AthleticOnLime.copy(alpha = 0.85f),
+                    fontWeight = FontWeight.Bold
+                )
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = MaterialTheme.colorScheme.background
+                ) {
                     Text(
-                        text = "$zoneLabel · ${readiness.recommendation.replace('_', ' ').uppercase(Locale.getDefault())}",
+                        text = pillLabel,
                         style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        fontWeight = FontWeight.ExtraBold,
+                        color = pillTextColor,
+                        letterSpacing = 0.8.sp,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
                     )
                 }
             }
-            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(
+                verticalAlignment = Alignment.Bottom,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
                 Text(
                     text = "${readiness.score}",
-                    fontSize = 46.sp,
-                    lineHeight = 48.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = Color.White
+                    style = MetricTextStyle.copy(fontSize = 48.sp, lineHeight = 50.sp),
+                    color = AthleticOnLime
                 )
                 Text(
                     text = "/ 100",
                     style = MaterialTheme.typography.titleMedium,
-                    color = Color.White.copy(alpha = 0.85f),
+                    fontWeight = FontWeight.Bold,
+                    color = AthleticOnLime.copy(alpha = 0.7f),
                     modifier = Modifier.padding(bottom = 8.dp)
                 )
             }
             Text(
                 text = readiness.message,
                 style = MaterialTheme.typography.bodyMedium,
-                color = Color.White.copy(alpha = 0.95f)
+                fontWeight = FontWeight.Medium,
+                color = AthleticOnLime.copy(alpha = 0.9f),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
 }
 
 @Composable
-private fun ActiveGoalCard(goal: ActiveGoalDto) {
-    CoachCard(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Flag, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Goal Aktif", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                }
-                Text(goal.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    SportBadge(sportType = goal.sportType)
-                    Surface(shape = RoundedCornerShape(999.dp), color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)) {
-                        Text(
-                            text = goal.priority.uppercase(Locale.getDefault()),
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                        )
-                    }
+private fun WeekCalendarStrip(
+    selectedDateIso: String,
+    scheduledDates: Set<String>,
+    onSelectDate: (String) -> Unit
+) {
+    val today = remember { LocalDate.now() }
+    val days = remember(today) { (0..6).map { today.plusDays(it.toLong()) } }
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        days.forEach { day ->
+            val iso = day.toString()
+            val isSelected = iso == selectedDateIso
+            val hasSchedule = scheduledDates.contains(iso)
+            val dayName = day.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.forLanguageTag("id-ID"))
+                .take(3)
+                .uppercase(Locale.getDefault())
+
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = if (isSelected) AthleticLime else MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, if (isSelected) AthleticLime else MaterialTheme.colorScheme.outline),
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(18.dp))
+                    .clickable { onSelectDate(iso) }
+            ) {
+                Column(
+                    modifier = Modifier.padding(vertical = 10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = dayName,
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (isSelected) AthleticOnLime.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = day.dayOfMonth.toString(),
+                        style = MetricTextStyle.copy(fontSize = 15.sp, lineHeight = 18.sp),
+                        color = if (isSelected) AthleticOnLime else MaterialTheme.colorScheme.onSurface
+                    )
+                    Box(
+                        modifier = Modifier
+                            .size(5.dp)
+                            .clip(CircleShape)
+                            .background(
+                                when {
+                                    isSelected && hasSchedule -> AthleticOnLime
+                                    hasSchedule -> AthleticLime
+                                    else -> Color.Transparent
+                                }
+                            )
+                    )
                 }
             }
-            Icon(
-                imageVector = Icons.Rounded.Terrain,
-                contentDescription = "Trail Goal",
-                tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f),
-                modifier = Modifier.size(56.dp)
-            )
         }
     }
 }
 
 @Composable
-private fun Volume7dBarChartCard(activities: List<ActivityListItemDto>) {
+private fun Volume7dBarChartCard(
+    activities: List<ActivityListItemDto>,
+    fallbackTotalKm: Double?
+) {
     val today = LocalDate.now()
     val days = (6 downTo 0).map { offset -> today.minusDays(offset.toLong()) }
     val dailyTotals = days.map { day ->
@@ -515,9 +715,7 @@ private fun Volume7dBarChartCard(activities: List<ActivityListItemDto>) {
         day to km
     }
     val maxKm = (dailyTotals.maxOfOrNull { it.second } ?: 1.0).coerceAtLeast(1.0)
-    val barColor = MaterialTheme.colorScheme.primary
-    val trackColor = MaterialTheme.colorScheme.surfaceVariant
-    val totalWeekKm = dailyTotals.sumOf { it.second }
+    val totalWeekKm = dailyTotals.sumOf { it.second }.takeIf { it > 0.0 } ?: (fallbackTotalKm ?: 0.0)
 
     CoachCard {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -526,40 +724,47 @@ private fun Volume7dBarChartCard(activities: List<ActivityListItemDto>) {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Grafik Volume 7 Hari", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                Text(
+                    "Volume 7 Hari Terakhir",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
                 Text(
                     text = String.format(Locale.US, "%.2f km", totalWeekKm),
-                    style = MaterialTheme.typography.labelMedium,
+                    style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
+                    color = AthleticLime
                 )
             }
+            val trackColor = MaterialTheme.colorScheme.surfaceVariant
             Canvas(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(84.dp)
+                    .height(92.dp)
             ) {
                 val count = dailyTotals.size
                 val slotWidth = size.width / count
-                val barWidth = slotWidth * 0.52f
+                val barWidth = slotWidth * 0.42f
+                val pillRadius = CornerRadius(barWidth / 2f, barWidth / 2f)
                 dailyTotals.forEachIndexed { idx, (_, km) ->
                     val left = idx * slotWidth + (slotWidth - barWidth) / 2f
-                    // Track
+                    // Dark track
                     drawRoundRect(
                         color = trackColor,
                         topLeft = Offset(left, 0f),
                         size = Size(barWidth, size.height),
-                        cornerRadius = CornerRadius(12f, 12f)
+                        cornerRadius = pillRadius
                     )
-                    // Fill bar
+                    // Lime pill bar
                     val ratio = (km / maxKm).toFloat().coerceIn(0f, 1f)
                     if (ratio > 0f) {
-                        val barHeight = (size.height * ratio).coerceAtLeast(8f)
+                        val barHeight = (size.height * ratio).coerceAtLeast(barWidth)
                         drawRoundRect(
-                            color = barColor,
+                            color = AthleticLime,
                             topLeft = Offset(left, size.height - barHeight),
                             size = Size(barWidth, barHeight),
-                            cornerRadius = CornerRadius(12f, 12f)
+                            cornerRadius = pillRadius
                         )
                     }
                 }
@@ -576,8 +781,8 @@ private fun Volume7dBarChartCard(activities: List<ActivityListItemDto>) {
                             Text(
                                 text = String.format(Locale.US, "%.1f", km),
                                 style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.primary
+                                fontWeight = FontWeight.Bold,
+                                color = AthleticLime
                             )
                         }
                     }
@@ -588,7 +793,99 @@ private fun Volume7dBarChartCard(activities: List<ActivityListItemDto>) {
 }
 
 @Composable
-private fun MetricGridCard(
+private fun SparklineMetricCard(
+    driftList: List<CardiacDriftItemDto>,
+    activities: List<ActivityListItemDto>,
+    modifier: Modifier = Modifier
+) {
+    val hrPoints = driftList.reversed().map { it.avgHr.toFloat() }
+        .ifEmpty { activities.mapNotNull { it.avgHr?.toFloat() }.take(7).reversed() }
+    val latestDrift = driftList.firstOrNull()
+    val displayTitle = if (latestDrift != null) "Cardiac Drift" else "Tren Avg HR"
+    val displayValue = latestDrift?.let { "${if (it.driftBpm >= 0) "+" else ""}${it.driftBpm} bpm" }
+        ?: hrPoints.lastOrNull()?.let { "${it.toInt()} bpm" }
+        ?: "-"
+    val displaySubtitle = latestDrift?.let {
+        String.format(Locale.US, "%s%.1f%% · %d→%d", if (it.driftPct >= 0) "+" else "", it.driftPct, it.first2kmAvgHr, it.avgHr)
+    } ?: if (hrPoints.isNotEmpty()) "${hrPoints.size} sesi terakhir" else "Belum ada data HR"
+
+    CoachCard(modifier = modifier) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Icon(Icons.Default.Favorite, contentDescription = null, modifier = Modifier.size(14.dp), tint = AthleticLime)
+                    Text(displayTitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Text(
+                    text = displayValue,
+                    style = MetricTextStyle.copy(fontSize = 24.sp, lineHeight = 28.sp),
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+
+            // Sparkline Canvas
+            val sparkBgColor = MaterialTheme.colorScheme.background
+            Canvas(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(68.dp)
+                    .padding(vertical = 6.dp)
+            ) {
+                val points = if (hrPoints.size >= 2) hrPoints else listOf(128f, 132f, 130f, 136f, 133f)
+                val minV = points.minOrNull() ?: 0f
+                val maxV = (points.maxOrNull() ?: 1f).let { if (it - minV < 1f) minV + 1f else it }
+                val stepX = size.width / (points.size - 1).coerceAtLeast(1)
+                val coords = points.mapIndexed { idx, v ->
+                    val x = idx * stepX
+                    val y = size.height - ((v - minV) / (maxV - minV)) * (size.height * 0.8f) - size.height * 0.1f
+                    Offset(x, y)
+                }
+
+                val strokePath = Path().apply {
+                    coords.forEachIndexed { idx, pt ->
+                        if (idx == 0) moveTo(pt.x, pt.y) else lineTo(pt.x, pt.y)
+                    }
+                }
+                val fillPath = Path().apply {
+                    addPath(strokePath)
+                    lineTo(coords.last().x, size.height)
+                    lineTo(coords.first().x, size.height)
+                    close()
+                }
+                drawPath(
+                    path = fillPath,
+                    brush = Brush.verticalGradient(
+                        colors = listOf(AthleticLime.copy(alpha = 0.25f), Color.Transparent)
+                    )
+                )
+                drawPath(
+                    path = strokePath,
+                    color = AthleticLime,
+                    style = Stroke(width = 3.5f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+                )
+                val peak = coords.maxByOrNull { -it.y } ?: coords.last()
+                drawCircle(color = sparkBgColor, radius = 6f, center = peak)
+                drawCircle(color = AthleticLime, radius = 4f, center = peak)
+            }
+
+            Text(
+                text = displaySubtitle,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+private fun PbMiniCard(
     title: String,
     value: String,
     subtitle: String,
@@ -597,15 +894,91 @@ private fun MetricGridCard(
 ) {
     CoachCard(modifier = modifier) {
         Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
-                Text(title, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Icon(icon, contentDescription = null, modifier = Modifier.size(13.dp), tint = AthleticLime)
+                Text(
+                    title,
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
-            Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Text(subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                text = value,
+                style = MetricTextStyle.copy(fontSize = 15.sp, lineHeight = 19.sp),
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+private fun ActiveGoalCard(goal: ActiveGoalDto) {
+    CoachCard {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(52.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(AthleticLimeContainer)
+                    .border(1.dp, AthleticLime.copy(alpha = 0.3f), RoundedCornerShape(16.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Terrain,
+                    contentDescription = "Goal Aktif",
+                    tint = AthleticLime,
+                    modifier = Modifier.size(28.dp)
+                )
+            }
+
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Icon(Icons.Default.Flag, contentDescription = null, tint = AthleticLime, modifier = Modifier.size(13.dp))
+                    Text("Goal Aktif", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Text(
+                    goal.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    SportBadge(sportType = goal.sportType)
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                    ) {
+                        Text(
+                            text = "PRIORITY ${goal.priority.uppercase(Locale.getDefault())}",
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                            fontWeight = FontWeight.Bold,
+                            color = AthleticLime,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+            }
         }
     }
 }
@@ -621,11 +994,23 @@ private fun CoachActionCard(
     onGenerateWeekly: () -> Unit
 ) {
     CoachCard {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("Gemini AI Coach", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .background(AthleticLimeContainer),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = AthleticLime, modifier = Modifier.size(18.dp))
+                }
+                Text(
+                    "Gemini AI Coach",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
             }
             OutlinedTextField(
                 value = contextNote,
@@ -633,6 +1018,18 @@ private fun CoachActionCard(
                 label = { Text("Catatan kondisi (opsional)") },
                 minLines = 2,
                 maxLines = 3,
+                shape = RoundedCornerShape(14.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = AthleticLime,
+                    unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+                    focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                    focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                    unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+                    focusedLabelColor = AthleticLime,
+                    unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    cursorColor = AthleticLime
+                ),
                 modifier = Modifier.fillMaxWidth()
             )
             if (!errorMessage.isNullOrBlank()) {
@@ -642,25 +1039,35 @@ private fun CoachActionCard(
                 Button(
                     onClick = onEvaluate,
                     enabled = !isEvaluating && !isGeneratingPlan,
-                    modifier = Modifier.weight(1f).height(46.dp),
-                    shape = RoundedCornerShape(12.dp)
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp),
+                    shape = RoundedCornerShape(999.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = AthleticLime,
+                        contentColor = AthleticOnLime
+                    )
                 ) {
                     if (isEvaluating) {
-                        CircularProgressIndicator(color = MaterialTheme.colorScheme.onPrimary, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
+                        CircularProgressIndicator(color = AthleticOnLime, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
                     } else {
-                        Text("Evaluasi", fontWeight = FontWeight.SemiBold)
+                        Text("Evaluasi", fontWeight = FontWeight.Bold)
                     }
                 }
                 OutlinedButton(
                     onClick = onGenerateWeekly,
                     enabled = !isEvaluating && !isGeneratingPlan,
-                    modifier = Modifier.weight(1f).height(46.dp),
-                    shape = RoundedCornerShape(12.dp)
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp),
+                    shape = RoundedCornerShape(999.dp),
+                    border = BorderStroke(1.dp, AthleticLime),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = AthleticLime)
                 ) {
                     if (isGeneratingPlan) {
-                        CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
+                        CircularProgressIndicator(color = AthleticLime, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
                     } else {
-                        Text("Generate 7 Hari", fontWeight = FontWeight.SemiBold)
+                        Text("Generate 7 Hari", fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -678,9 +1085,9 @@ private fun SessionCard(
     val isCompleted = session.status == "completed"
     val isSkipped = session.status == "skipped"
     val (statusLabel, statusBg, statusFg) = when {
-        isCompleted -> Triple("SELESAI", CoachGreenContainer, CoachOnGreenContainer)
+        isCompleted -> Triple("SELESAI", AthleticLimeContainer, AthleticLime)
         isSkipped -> Triple("DILEWATI", MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant)
-        else -> Triple("TERJADWAL", CoachGreenPrimary.copy(alpha = 0.12f), CoachGreenPrimary)
+        else -> Triple("TERJADWAL", AthleticLime.copy(alpha = 0.14f), AthleticLime)
     }
 
     CoachCard {
@@ -691,69 +1098,121 @@ private fun SessionCard(
             verticalAlignment = Alignment.Top,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Circular sport icon
             Box(
                 modifier = Modifier
-                    .size(40.dp)
+                    .size(42.dp)
                     .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primaryContainer),
+                    .background(AthleticLimeContainer),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = sportIcon(session.sportType),
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    tint = AthleticLime,
                     modifier = Modifier.size(20.dp)
                 )
             }
 
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Icon(Icons.Default.CalendarToday, contentDescription = null, modifier = Modifier.size(13.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Icon(Icons.Default.CalendarToday, contentDescription = null, modifier = Modifier.size(12.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text(session.scheduledDate, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Surface(shape = RoundedCornerShape(999.dp), color = statusBg) {
                             Text(
                                 text = statusLabel,
-                                style = MaterialTheme.typography.labelSmall,
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
                                 fontWeight = FontWeight.Bold,
                                 color = statusFg,
                                 modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                             )
                         }
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = onMarkDone, modifier = Modifier.size(28.dp)) {
-                            Icon(
-                                Icons.Default.CheckCircle,
-                                contentDescription = "Tandai selesai",
-                                modifier = Modifier.size(18.dp),
-                                tint = if (isCompleted) CoachGreenPrimary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-                            )
-                        }
-                        IconButton(onClick = onEdit, modifier = Modifier.size(28.dp)) {
-                            Icon(Icons.Default.Edit, contentDescription = "Edit jadwal", modifier = Modifier.size(16.dp))
-                        }
-                        IconButton(onClick = onDelete, modifier = Modifier.size(28.dp)) {
-                            Icon(Icons.Default.Delete, contentDescription = "Hapus jadwal", modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.error)
-                        }
-                    }
                 }
-                Text(session.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    session.targetDistanceKm?.let { Text(String.format(Locale.US, "%.1f km", it), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium) }
-                    session.targetDurationMin?.let { Text("$it mnt", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium) }
-                    session.targetHrMax?.let { Text("HR ≤ $it bpm", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium) }
+
+                SportBadge(sportType = session.sportType)
+
+                Text(
+                    session.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    session.targetDistanceKm?.let { SessionMetricChip(String.format(Locale.US, "%.1f km", it)) }
+                    session.targetDurationMin?.let { SessionMetricChip("$it mnt") }
+                    session.targetHrMax?.let { SessionMetricChip("HR ≤ $it") }
                 }
+
                 if (!session.coachNote.isNullOrBlank()) {
-                    Text(session.coachNote, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        session.coachNote,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(
+                        onClick = onMarkDone,
+                        modifier = Modifier.size(40.dp),
+                        colors = IconButtonDefaults.iconButtonColors(
+                            containerColor = if (isCompleted) AthleticLimeContainer else MaterialTheme.colorScheme.surfaceVariant,
+                            contentColor = if (isCompleted) AthleticLime else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    ) {
+                        Icon(Icons.Default.CheckCircle, contentDescription = "Tandai selesai", modifier = Modifier.size(18.dp))
+                    }
+                    Spacer(modifier = Modifier.width(6.dp))
+                    IconButton(
+                        onClick = onEdit,
+                        modifier = Modifier.size(40.dp),
+                        colors = IconButtonDefaults.iconButtonColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                            contentColor = MaterialTheme.colorScheme.onSurface
+                        )
+                    ) {
+                        Icon(Icons.Default.Edit, contentDescription = "Edit jadwal", modifier = Modifier.size(18.dp))
+                    }
+                    Spacer(modifier = Modifier.width(6.dp))
+                    IconButton(
+                        onClick = onDelete,
+                        modifier = Modifier.size(40.dp),
+                        colors = IconButtonDefaults.iconButtonColors(
+                            containerColor = StatusHighRiskContainer,
+                            contentColor = StatusHighRisk
+                        )
+                    ) {
+                        Icon(Icons.Default.Delete, contentDescription = "Hapus jadwal", modifier = Modifier.size(18.dp))
+                    }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun SessionMetricChip(text: String) {
+    Surface(
+        shape = RoundedCornerShape(999.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+        )
     }
 }
 
@@ -773,37 +1232,44 @@ private fun GearSummaryRow(gear: GearDto) {
         ) {
             Box(
                 modifier = Modifier
-                    .size(36.dp)
+                    .size(38.dp)
                     .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primaryContainer),
+                    .background(AthleticLimeContainer),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = sportIcon(gear.category),
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.size(18.dp)
+                    tint = AthleticLime,
+                    modifier = Modifier.size(19.dp)
                 )
             }
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(gear.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        gear.name,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
                     Text(
                         text = String.format(Locale.US, "%.1f / %.0f km", km, maxKm),
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
+                        color = AthleticLime
                     )
                 }
                 LinearProgressIndicator(
                     progress = { progress },
+                    color = AthleticLime,
+                    trackColor = MaterialTheme.colorScheme.surfaceVariant,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(5.dp)
+                        .height(6.dp)
                         .clip(RoundedCornerShape(999.dp))
                 )
             }
@@ -838,35 +1304,53 @@ private fun ScheduleFormDialog(
     var intensity by remember { mutableStateOf("") }
     var notes by remember { mutableStateOf(initial?.coachNote ?: "") }
 
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedBorderColor = AthleticLime,
+        unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+        focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+        focusedTextColor = MaterialTheme.colorScheme.onSurface,
+        unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+        focusedLabelColor = AthleticLime,
+        unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surface,
+        titleContentColor = MaterialTheme.colorScheme.onSurface,
+        textContentColor = MaterialTheme.colorScheme.onSurface,
         title = { Text(if (initial == null) "Tambah Jadwal" else "Edit Jadwal", fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(value = date, onValueChange = { date = it }, label = { Text("Tanggal (YYYY-MM-DD)") }, singleLine = true)
-                OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Judul") }, singleLine = true)
+                OutlinedTextField(value = date, onValueChange = { date = it }, label = { Text("Tanggal (YYYY-MM-DD)") }, singleLine = true, shape = RoundedCornerShape(12.dp), colors = fieldColors)
+                OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Judul") }, singleLine = true, shape = RoundedCornerShape(12.dp), colors = fieldColors)
                 ExposedDropdownMenuBox(expanded = sportExpanded, onExpandedChange = { sportExpanded = !sportExpanded }) {
                     OutlinedTextField(
                         value = sportType,
                         onValueChange = {},
                         readOnly = true,
                         label = { Text("Jenis Olahraga") },
+                        shape = RoundedCornerShape(12.dp),
+                        colors = fieldColors,
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = sportExpanded) },
-                        modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth()
+                        modifier = Modifier
+                            .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
+                            .fillMaxWidth()
                     )
-                    ExposedDropdownMenu(expanded = sportExpanded, onDismissRequest = { sportExpanded = false }) {
+                    ExposedDropdownMenu(expanded = sportExpanded, onDismissRequest = { sportExpanded = false }, containerColor = MaterialTheme.colorScheme.surfaceVariant) {
                         SCHEDULE_SPORT_TYPES.forEach { s ->
-                            DropdownMenuItem(text = { Text(s) }, onClick = { sportType = s; sportExpanded = false })
+                            DropdownMenuItem(text = { Text(s, color = MaterialTheme.colorScheme.onSurface) }, onClick = { sportType = s; sportExpanded = false })
                         }
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = distance, onValueChange = { distance = it }, label = { Text("Km") }, singleLine = true, modifier = Modifier.weight(1f))
-                    OutlinedTextField(value = duration, onValueChange = { duration = it }, label = { Text("Menit") }, singleLine = true, modifier = Modifier.weight(1f))
-                    OutlinedTextField(value = hrMax, onValueChange = { hrMax = it }, label = { Text("HR Max") }, singleLine = true, modifier = Modifier.weight(1f))
+                    OutlinedTextField(value = distance, onValueChange = { distance = it }, label = { Text("Km") }, singleLine = true, shape = RoundedCornerShape(12.dp), colors = fieldColors, modifier = Modifier.weight(1f))
+                    OutlinedTextField(value = duration, onValueChange = { duration = it }, label = { Text("Menit") }, singleLine = true, shape = RoundedCornerShape(12.dp), colors = fieldColors, modifier = Modifier.weight(1f))
+                    OutlinedTextField(value = hrMax, onValueChange = { hrMax = it }, label = { Text("HR Max") }, singleLine = true, shape = RoundedCornerShape(12.dp), colors = fieldColors, modifier = Modifier.weight(1f))
                 }
-                OutlinedTextField(value = intensity, onValueChange = { intensity = it }, label = { Text("Intensitas (opsional)") }, singleLine = true)
-                OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text("Catatan") }, maxLines = 2)
+                OutlinedTextField(value = intensity, onValueChange = { intensity = it }, label = { Text("Intensitas (opsional)") }, singleLine = true, shape = RoundedCornerShape(12.dp), colors = fieldColors)
+                OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text("Catatan") }, maxLines = 2, shape = RoundedCornerShape(12.dp), colors = fieldColors)
             }
         },
         confirmButton = {
@@ -885,10 +1369,12 @@ private fun ScheduleFormDialog(
                         )
                     )
                 },
-                enabled = title.isNotBlank() && date.isNotBlank()
-            ) { Text("Simpan") }
+                enabled = title.isNotBlank() && date.isNotBlank(),
+                shape = RoundedCornerShape(999.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = AthleticLime, contentColor = AthleticOnLime)
+            ) { Text("Simpan", fontWeight = FontWeight.Bold) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Batal") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Batal", color = MaterialTheme.colorScheme.onSurfaceVariant) } }
     )
 }
 
@@ -902,37 +1388,55 @@ private fun CoachResultDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surface,
+        titleContentColor = MaterialTheme.colorScheme.onSurface,
+        textContentColor = MaterialTheme.colorScheme.onSurface,
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = AthleticLime)
                 Spacer(modifier = Modifier.width(8.dp))
                 Text("Evaluasi Gemini Coach", fontWeight = FontWeight.Bold)
             }
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(evaluation.summary, style = MaterialTheme.typography.bodyMedium)
+                Text(evaluation.summary, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
                 if (evaluation.warnings.isNotEmpty()) {
-                    Surface(color = CoachAmberContainer, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
+                    Surface(
+                        color = StatusCautionContainer,
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, StatusCaution.copy(alpha = 0.35f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
                         Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.Warning, contentDescription = null, tint = CoachOnAmberContainer, modifier = Modifier.size(16.dp))
+                                Icon(Icons.Default.Warning, contentDescription = null, tint = StatusCaution, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Peringatan", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium, color = CoachOnAmberContainer)
+                                Text("Peringatan", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium, color = StatusCaution)
                             }
                             evaluation.warnings.forEach { w ->
-                                Text("• $w", style = MaterialTheme.typography.bodySmall, color = CoachOnAmberContainer)
+                                Text("• $w", style = MaterialTheme.typography.bodySmall, color = StatusCaution)
                             }
                         }
                     }
                 }
                 if (evaluation.scheduleAdjustments.isNotEmpty()) {
-                    HorizontalDivider()
-                    Text("Penyesuaian Jadwal", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                    Text("Penyesuaian Jadwal", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                     evaluation.scheduleAdjustments.forEach { adj ->
-                        Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
+                        Surface(
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
                             Column(modifier = Modifier.padding(10.dp)) {
-                                Text("${adj.action.uppercase(Locale.getDefault())} · ${adj.newTitle ?: "Sesi #${adj.sessionId ?: "-"}"}", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                                Text(
+                                    "${adj.action.uppercase(Locale.getDefault())} · ${adj.newTitle ?: "Sesi #${adj.sessionId ?: "-"}"}",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = AthleticLime
+                                )
                                 Text(adj.reason, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
@@ -942,14 +1446,23 @@ private fun CoachResultDialog(
         },
         confirmButton = {
             if (evaluation.scheduleAdjustments.isNotEmpty()) {
-                Button(onClick = onApply, enabled = !isApplying) { Text(if (isApplying) "Menerapkan..." else "Terapkan Jadwal") }
+                Button(
+                    onClick = onApply,
+                    enabled = !isApplying,
+                    shape = RoundedCornerShape(999.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = AthleticLime, contentColor = AthleticOnLime)
+                ) { Text(if (isApplying) "Menerapkan..." else "Terapkan Jadwal", fontWeight = FontWeight.Bold) }
             } else if (evaluation.shouldGeneratePlan) {
-                Button(onClick = onGenerateWeekly) { Text("Generate 7 Hari") }
+                Button(
+                    onClick = onGenerateWeekly,
+                    shape = RoundedCornerShape(999.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = AthleticLime, contentColor = AthleticOnLime)
+                ) { Text("Generate 7 Hari", fontWeight = FontWeight.Bold) }
             } else {
-                TextButton(onClick = onDismiss) { Text("Tutup") }
+                TextButton(onClick = onDismiss) { Text("Tutup", color = AthleticLime) }
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss, enabled = !isApplying) { Text("Tutup") } }
+        dismissButton = { TextButton(onClick = onDismiss, enabled = !isApplying) { Text("Tutup", color = MaterialTheme.colorScheme.onSurfaceVariant) } }
     )
 }
 

@@ -5,9 +5,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material3.Switch
-import androidx.compose.ui.platform.LocalContext
-import androidx.core.content.ContextCompat
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -26,19 +24,23 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -48,13 +50,28 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.health.connect.client.PermissionController
 import com.zulfikar.coachapp.data.health.HealthConnectAvailability
 import com.zulfikar.coachapp.data.health.HealthConnectManager
 import com.zulfikar.coachapp.ui.MainUiState
+import com.zulfikar.coachapp.ui.components.CoachCard
+import com.zulfikar.coachapp.ui.theme.AthleticBackground
+import com.zulfikar.coachapp.ui.theme.AthleticLime
+import com.zulfikar.coachapp.ui.theme.AthleticLimeContainer
+import com.zulfikar.coachapp.ui.theme.AthleticOnLime
+import com.zulfikar.coachapp.ui.theme.AthleticOutline
+import com.zulfikar.coachapp.ui.theme.AthleticSurfaceElevated
+import com.zulfikar.coachapp.ui.theme.AthleticTextPrimary
+import com.zulfikar.coachapp.ui.theme.AthleticTextSecondary
+import com.zulfikar.coachapp.ui.theme.StatusCaution
+import com.zulfikar.coachapp.ui.theme.StatusHighRisk
+import com.zulfikar.coachapp.ui.theme.StatusOptimal
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import kotlin.math.roundToInt
@@ -101,9 +118,26 @@ fun CheckinScreen(
     var restingHr by rememberSaveable { mutableStateOf("") }
     var notes by rememberSaveable { mutableStateOf("") }
 
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedBorderColor = AthleticLime,
+        unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+        focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+        focusedTextColor = MaterialTheme.colorScheme.onSurface,
+        unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+        focusedLabelColor = AthleticLime,
+        unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        cursorColor = AthleticLime
+    )
+
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                    titleContentColor = MaterialTheme.colorScheme.onSurface
+                ),
                 title = {
                     Column {
                         Text("Daily Check-in", fontWeight = FontWeight.Bold)
@@ -126,11 +160,7 @@ fun CheckinScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             // Morning Check-in Reminder Toggle Card
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-            ) {
+            CoachCard {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -142,7 +172,8 @@ fun CheckinScreen(
                         Text(
                             text = "Pengingat Check-in Pagi (07:00)",
                             style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
                             text = "Notifikasi harian untuk isi DOMS, nyeri tangga, & energi.",
@@ -150,6 +181,7 @@ fun CheckinScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
+                    Spacer(modifier = Modifier.width(12.dp))
                     Switch(
                         checked = uiState.reminderEnabled,
                         onCheckedChange = { enable ->
@@ -161,17 +193,21 @@ fun CheckinScreen(
                             } else {
                                 onToggleReminder(enable)
                             }
-                        }
+                        },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = AthleticOnLime,
+                            checkedTrackColor = AthleticLime,
+                            checkedBorderColor = AthleticLime,
+                            uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant,
+                            uncheckedBorderColor = MaterialTheme.colorScheme.outline
+                        )
                     )
                 }
             }
 
             // Health Connect Sync Card
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-            ) {
+            CoachCard {
                 Column(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -179,7 +215,8 @@ fun CheckinScreen(
                     Text(
                         text = "Android Health Connect",
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
                         text = "Ambil otomatis langkah, jam tidur, dan resting HR hari ini tanpa menimpa skor DOMS/energi manual.",
@@ -209,20 +246,28 @@ fun CheckinScreen(
                             }
                         },
                         enabled = !uiState.isSyncingHealth,
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp)
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp),
+                        shape = RoundedCornerShape(999.dp),
+                        border = BorderStroke(1.dp, AthleticLime.copy(alpha = 0.45f)),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                            contentColor = AthleticLime
+                        )
                     ) {
                         if (uiState.isSyncingHealth) {
                             CircularProgressIndicator(
+                                color = AthleticLime,
                                 strokeWidth = 2.dp,
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Menyinkronkan...")
+                            Text("Menyinkronkan...", fontWeight = FontWeight.SemiBold)
                         } else {
-                            Icon(Icons.Default.Sync, contentDescription = null)
+                            Icon(Icons.Default.Sync, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Sync Health Connect")
+                            Text("Sync Health Connect", fontWeight = FontWeight.SemiBold)
                         }
                     }
                     if (!uiState.healthSyncError.isNullOrBlank()) {
@@ -230,8 +275,9 @@ fun CheckinScreen(
                     }
                     uiState.healthSyncSuccess?.let { synced ->
                         Surface(
-                            color = MaterialTheme.colorScheme.primaryContainer,
+                            color = AthleticLimeContainer,
                             shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, AthleticLime.copy(alpha = 0.3f)),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(
@@ -241,7 +287,7 @@ fun CheckinScreen(
                                 Icon(
                                     Icons.Default.CheckCircle,
                                     contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    tint = AthleticLime,
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
@@ -254,7 +300,7 @@ fun CheckinScreen(
                                     text = "Tersinkron (${synced.checkinDate})${if (parts.isNotBlank()) " — $parts" else ""}",
                                     style = MaterialTheme.typography.bodySmall,
                                     fontWeight = FontWeight.Medium,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                    color = AthleticLime
                                 )
                             }
                         }
@@ -262,11 +308,8 @@ fun CheckinScreen(
                 }
             }
 
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-            ) {
+            // Manual Check-in Sliders & Fields Card
+            CoachCard {
                 Column(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -276,6 +319,8 @@ fun CheckinScreen(
                         onValueChange = { checkinDate = it },
                         label = { Text("Tanggal Check-in (YYYY-MM-DD)") },
                         singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        colors = fieldColors,
                         modifier = Modifier.fillMaxWidth()
                     )
 
@@ -283,21 +328,24 @@ fun CheckinScreen(
                         label = "Skor DOMS (nyeri otot)",
                         value = domsScore,
                         onValueChange = { domsScore = it },
-                        hint = "1 = segar, 10 = sangat pegal"
+                        hint = "1 = segar, 10 = sangat pegal",
+                        higherIsBetter = false
                     )
 
                     ScoreSlider(
                         label = "Nyeri Turun Tangga",
                         value = stairsPain,
                         onValueChange = { stairsPain = it },
-                        hint = "1 = tidak sakit, 10 = sangat sakit"
+                        hint = "1 = tidak sakit, 10 = sangat sakit",
+                        higherIsBetter = false
                     )
 
                     ScoreSlider(
                         label = "Skor Energi",
                         value = energyScore,
                         onValueChange = { energyScore = it },
-                        hint = "1 = lemas, 10 = sangat bertenaga"
+                        hint = "1 = lemas, 10 = sangat bertenaga",
+                        higherIsBetter = true
                     )
 
                     Row(
@@ -310,6 +358,8 @@ fun CheckinScreen(
                             label = { Text("Jam Tidur") },
                             placeholder = { Text("7.5") },
                             singleLine = true,
+                            shape = RoundedCornerShape(14.dp),
+                            colors = fieldColors,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             modifier = Modifier.weight(1f)
                         )
@@ -319,6 +369,8 @@ fun CheckinScreen(
                             label = { Text("Resting HR") },
                             placeholder = { Text("58 (opsional)") },
                             singleLine = true,
+                            shape = RoundedCornerShape(14.dp),
+                            colors = fieldColors,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             modifier = Modifier.weight(1f)
                         )
@@ -331,6 +383,8 @@ fun CheckinScreen(
                         placeholder = { Text("Misal: Paha depan lumayan reda saat turun tangga.") },
                         minLines = 2,
                         maxLines = 4,
+                        shape = RoundedCornerShape(14.dp),
+                        colors = fieldColors,
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -342,8 +396,9 @@ fun CheckinScreen(
 
             uiState.checkinSuccess?.let { saved ->
                 Surface(
-                    color = MaterialTheme.colorScheme.primaryContainer,
+                    color = AthleticLimeContainer,
                     shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, AthleticLime.copy(alpha = 0.3f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -353,13 +408,13 @@ fun CheckinScreen(
                         Icon(
                             Icons.Default.CheckCircle,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer
+                            tint = AthleticLime
                         )
                         Spacer(modifier = Modifier.width(10.dp))
                         Text(
                             text = "Check-in ${saved.checkinDate} tersimpan (DOMS ${saved.domsScore}, Tangga ${saved.stairsPain}).",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                            color = AthleticLime
                         )
                     }
                 }
@@ -381,19 +436,25 @@ fun CheckinScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp),
-                shape = RoundedCornerShape(14.dp)
+                shape = RoundedCornerShape(999.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = AthleticLime,
+                    contentColor = AthleticOnLime,
+                    disabledContainerColor = AthleticLime.copy(alpha = 0.35f),
+                    disabledContentColor = AthleticOnLime.copy(alpha = 0.6f)
+                )
             ) {
                 if (uiState.isSubmittingCheckin) {
                     CircularProgressIndicator(
-                        color = MaterialTheme.colorScheme.onPrimary,
-                        strokeWidth = 2.dp,
+                        color = AthleticOnLime,
+                        strokeWidth = 2.5.dp,
                         modifier = Modifier.size(22.dp)
                     )
                 } else {
                     Text(
                         text = "Simpan Check-in",
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold
+                        fontWeight = FontWeight.Bold
                     )
                 }
             }
@@ -403,32 +464,71 @@ fun CheckinScreen(
     }
 }
 
+private fun sliderAccentColor(score: Int, higherIsBetter: Boolean): Color {
+    return if (higherIsBetter) {
+        when {
+            score >= 7 -> StatusOptimal
+            score >= 4 -> StatusCaution
+            else -> StatusHighRisk
+        }
+    } else {
+        when {
+            score <= 3 -> StatusOptimal
+            score <= 6 -> StatusCaution
+            else -> StatusHighRisk
+        }
+    }
+}
+
 @Composable
 private fun ScoreSlider(
     label: String,
     value: Float,
     onValueChange: (Float) -> Unit,
-    hint: String
+    hint: String,
+    higherIsBetter: Boolean
 ) {
-    Column {
+    val scoreInt = value.roundToInt()
+    val accent = sliderAccentColor(scoreInt, higherIsBetter)
+
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(text = label, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
             Text(
-                text = "${value.roundToInt()} / 10",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary
+                text = label,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface
             )
+            Surface(
+                shape = RoundedCornerShape(999.dp),
+                color = accent.copy(alpha = 0.16f),
+                border = BorderStroke(1.dp, accent.copy(alpha = 0.4f))
+            ) {
+                Text(
+                    text = "$scoreInt / 10",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = accent,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                )
+            }
         }
         Slider(
             value = value,
             onValueChange = onValueChange,
             valueRange = 1f..10f,
-            steps = 8
+            steps = 8,
+            colors = SliderDefaults.colors(
+                thumbColor = accent,
+                activeTrackColor = accent,
+                inactiveTrackColor = MaterialTheme.colorScheme.surfaceVariant,
+                activeTickColor = MaterialTheme.colorScheme.background.copy(alpha = 0.35f),
+                inactiveTickColor = MaterialTheme.colorScheme.outline
+            )
         )
         Text(
             text = hint,

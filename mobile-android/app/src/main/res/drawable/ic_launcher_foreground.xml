@@ -5,24 +5,31 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- Minimalist Mountain / Trail Peaks -->
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M24,68 L44,36 L57,55 L65,44 L84,68 Z" />
-
-    <!-- Subtle Emerald Trail Accent Shadow on right slope -->
-    <path
-        android:fillColor="#FF2DD4BF"
-        android:fillAlpha="0.35"
-        android:pathData="M44,36 L57,55 L52,68 L36,68 Z" />
-
-    <!-- Heartbeat / Pulse ECG Line below peaks -->
+    <!-- Minimalist mountain line (lasthopes.coach) -->
     <path
         android:fillColor="#00000000"
-        android:pathData="M22,74 L39,74 L44,64 L50,82 L56,69 L61,74 L86,74"
-        android:strokeColor="#FF2DD4BF"
+        android:pathData="M24,64 L42,36 L55,54 L65,42 L84,64"
+        android:strokeColor="#FFFFFFFF"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
-        android:strokeWidth="4" />
+        android:strokeWidth="4.2" />
+
+    <!-- Subtle Lime accent ridge highlight -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M42,36 L49,46"
+        android:strokeColor="#FFA4EB3F"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="4.2" />
+
+    <!-- Pulse / ECG line in Athletic Lime #A4EB3F -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M22,72 L38,72 L43,62 L49,80 L55,67 L60,72 L86,72"
+        android:strokeColor="#FFA4EB3F"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="3.8" />
 
 </vector>
