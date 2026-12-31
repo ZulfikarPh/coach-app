@@ -505,6 +505,12 @@ data class WeeklyRecapResponse(
     @SerializedName("brand") val brand: String = "lasthopes.coach"
 )
 
+data class RoutePointDto(
+    @SerializedName("lat") val lat: Double,
+    @SerializedName("lon") val lon: Double,
+    @SerializedName("ele") val ele: Double? = null
+)
+
 data class ActivityListItemDto(
     @SerializedName("id") val id: Int,
     @SerializedName("title") val title: String,
@@ -522,6 +528,7 @@ data class ActivityListItemDto(
     @SerializedName("debrief_notes") val debriefNotes: String? = null,
     @SerializedName("debrief_ai_summary") val debriefAiSummary: String? = null,
     @SerializedName("splits_json") val splitsJson: List<SplitItemDto> = emptyList(),
+    @SerializedName("route_points") val routePoints: List<RoutePointDto> = emptyList(),
     @SerializedName("target_vs_actual") val targetVsActual: TargetVsActualDto? = null,
     @SerializedName("is_pr") val isPr: Boolean = false,
     @SerializedName("gear") val gear: ActivityGearDto?

@@ -8,6 +8,7 @@ import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
 import android.graphics.RadialGradient
@@ -78,7 +79,7 @@ import java.util.Locale
 import kotlin.math.cos
 import kotlin.math.sin
 
-private val STICKER_TEMPLATES = listOf("Badge", "Splits", "Ringkasan", "Weekly Recap")
+private val STICKER_TEMPLATES = listOf("Badge", "Splits", "Ringkasan", "Mingguan")
 private val STICKER_BGS = listOf("Transparan", "Gelap", "Teal")
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -244,49 +245,100 @@ private fun renderStickerBitmap(
 
     val isTransparent = bgIdx == 0
     val isTeal = bgIdx == 2
-    val shadowColor = android.graphics.Color.argb(if (isTransparent) 190 else 80, 0, 0, 0)
-    val shadowRadius = if (isTransparent) 14f else 6f
-    val shadowDy = if (isTransparent) 4f else 2f
+    val wF = width.toFloat()
+    val hF = height.toFloat()
+    val shadowColor = android.graphics.Color.argb(if (isTransparent) 220 else 90, 0, 0, 0)
+    val shadowRadius = if (isTransparent) 18f else 6f
+    val shadowDy = if (isTransparent) 5f else 2f
 
-    // 1. Background rendering (NO inner gray wrapper box in any mode)
+    // Palette
+    val whiteColor = android.graphics.Color.WHITE
+    val limeColor = android.graphics.Color.parseColor("#A3E635")
+    val mutedColor = if (isTeal) android.graphics.Color.parseColor("#D5F2ED") else android.graphics.Color.parseColor("#C7D5D2")
+    val accentColor = if (isTeal) android.graphics.Color.parseColor("#A7F3D0") else android.graphics.Color.parseColor("#2DD4BF")
+    val dividerColor = if (isTransparent) android.graphics.Color.argb(150, 255, 255, 255) else android.graphics.Color.argb(58, 255, 255, 255)
+
+    // 1. Rich Background with Ambient Glow + Topographic Contours + Editorial Frame
     when (bgIdx) {
-        1 -> { // Dark radial gradient (#090F0E -> #111E1C)
+        1 -> { // Dark editorial (#070D0C -> #101C1A)
             val basePaint = Paint().apply {
                 shader = LinearGradient(
-                    0f, 0f, 0f, height.toFloat(),
-                    android.graphics.Color.parseColor("#090F0E"),
-                    android.graphics.Color.parseColor("#111E1C"),
+                    0f, 0f, wF * 0.4f, hF,
+                    android.graphics.Color.parseColor("#070D0C"),
+                    android.graphics.Color.parseColor("#101D1A"),
                     Shader.TileMode.CLAMP
                 )
             }
-            canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), basePaint)
-            val glowPaint = Paint().apply {
+            canvas.drawRect(0f, 0f, wF, hF, basePaint)
+
+            val glowTop = Paint().apply {
                 shader = RadialGradient(
-                    width * 0.5f, height * 0.38f, width * 0.85f,
-                    android.graphics.Color.argb(55, 0, 191, 165),
+                    wF * 0.85f, hF * 0.14f, wF * 0.78f,
+                    android.graphics.Color.argb(68, 45, 212, 191),
                     android.graphics.Color.TRANSPARENT,
                     Shader.TileMode.CLAMP
                 )
             }
-            canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), glowPaint)
-        }
-        2 -> { // Teal gradient (#00695C -> #003D35)
-            val bgPaint = Paint().apply {
-                shader = LinearGradient(
-                    0f, 0f, width.toFloat(), height.toFloat(),
-                    android.graphics.Color.parseColor("#00695C"),
-                    android.graphics.Color.parseColor("#003D35"),
+            canvas.drawRect(0f, 0f, wF, hF, glowTop)
+
+            val glowBottom = Paint().apply {
+                shader = RadialGradient(
+                    wF * 0.18f, hF * 0.86f, wF * 0.72f,
+                    android.graphics.Color.argb(46, 163, 230, 53),
+                    android.graphics.Color.TRANSPARENT,
                     Shader.TileMode.CLAMP
                 )
             }
-            canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), bgPaint)
+            canvas.drawRect(0f, 0f, wF, hF, glowBottom)
+        }
+        2 -> { // Deep Teal editorial (#00796B -> #002F29)
+            val bgPaint = Paint().apply {
+                shader = LinearGradient(
+                    0f, 0f, wF * 0.55f, hF,
+                    android.graphics.Color.parseColor("#00796B"),
+                    android.graphics.Color.parseColor("#002F29"),
+                    Shader.TileMode.CLAMP
+                )
+            }
+            canvas.drawRect(0f, 0f, wF, hF, bgPaint)
+
+            val glowTeal = Paint().apply {
+                shader = RadialGradient(
+                    wF * 0.82f, hF * 0.18f, wF * 0.75f,
+                    android.graphics.Color.argb(65, 163, 230, 53),
+                    android.graphics.Color.TRANSPARENT,
+                    Shader.TileMode.CLAMP
+                )
+            }
+            canvas.drawRect(0f, 0f, wF, hF, glowTeal)
         }
         else -> {
             canvas.drawColor(android.graphics.Color.TRANSPARENT)
         }
     }
 
-    // 2. Typography helpers (with subtle shadow for floating legibility on photos)
+    // Subtle topographic arcs & hairline poster frame (non-transparent modes)
+    if (!isTransparent) {
+        val contourPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 2f
+            color = android.graphics.Color.argb(if (isTeal) 26 else 22, 255, 255, 255)
+        }
+        for (i in 1..4) {
+            canvas.drawCircle(wF * 0.92f, hF * 0.12f, 180f + i * 115f, contourPaint)
+        }
+        for (i in 1..3) {
+            canvas.drawCircle(wF * 0.08f, hF * 0.88f, 160f + i * 105f, contourPaint)
+        }
+        val framePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 2.5f
+            color = android.graphics.Color.argb(42, 255, 255, 255)
+        }
+        canvas.drawRoundRect(RectF(42f, 42f, wF - 42f, hF - 42f), 44f, 44f, framePaint)
+    }
+
+    // 2. Typography helpers
     fun makeTextPaint(color: Int, size: Float, bold: Boolean = true, align: Paint.Align = Paint.Align.LEFT): Paint {
         return Paint(Paint.ANTI_ALIAS_FLAG).apply {
             this.color = color
@@ -299,15 +351,10 @@ private fun renderStickerBitmap(
         }
     }
 
-    val whiteColor = android.graphics.Color.WHITE
-    val mutedColor = if (isTeal) android.graphics.Color.parseColor("#CCEBE6") else android.graphics.Color.parseColor("#C7D5D2")
-    val accentColor = if (isTeal) android.graphics.Color.parseColor("#80CBC4") else android.graphics.Color.parseColor("#00BFA5")
-    val dividerColor = if (isTransparent) android.graphics.Color.argb(140, 255, 255, 255) else android.graphics.Color.argb(65, 255, 255, 255)
-
     val padX = 92f
-    val contentW = width - padX * 2f
+    val contentW = wF - padX * 2f
 
-    // 3. Real tinted brand logo helper
+    // 3. Brand logo helper
     fun drawLogo(centerX: Float?, leftX: Float?, topY: Float, targetHeight: Float) {
         if (logoBitmap != null && logoBitmap.height > 0) {
             val scale = targetHeight / logoBitmap.height.toFloat()
@@ -316,9 +363,7 @@ private fun renderStickerBitmap(
             val dest = RectF(x, topY, x + targetW, topY + targetHeight)
             val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
                 colorFilter = PorterDuffColorFilter(whiteColor, PorterDuff.Mode.SRC_IN)
-                if (isTransparent) {
-                    setShadowLayer(shadowRadius, 0f, shadowDy, shadowColor)
-                }
+                if (isTransparent) setShadowLayer(shadowRadius, 0f, shadowDy, shadowColor)
             }
             canvas.drawBitmap(logoBitmap, Rect(0, 0, logoBitmap.width, logoBitmap.height), dest, paint)
         } else {
@@ -329,29 +374,57 @@ private fun renderStickerBitmap(
 
     val dividerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = dividerColor
-        strokeWidth = 2.5f
+        strokeWidth = 2f
+    }
+
+    // Small helper for subtle pill badges
+    fun drawPill(x: Float, y: Float, text: String, bgColor: Int, textColor: Int, textSize: Float = 30f): Float {
+        val p = makeTextPaint(textColor, textSize, bold = true)
+        val tw = p.measureText(text)
+        val h = textSize * 2.1f
+        val rect = RectF(x, y, x + tw + 48f, y + h)
+        val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = bgColor
+            if (isTransparent) setShadowLayer(8f, 0f, 3f, android.graphics.Color.argb(120, 0, 0, 0))
+        }
+        canvas.drawRoundRect(rect, h / 2f, h / 2f, bg)
+        canvas.drawText(text, x + 24f, y + h * 0.67f, p)
+        return rect.width()
     }
 
     // 4. Template contents
     when (templateIdx) {
-        0 -> { // Badge (PR with gold medal if true, clean sunburst lh + category if false)
-            val cx = width / 2f
+        0 -> { // Badge (Premium Medal + Glow + Mini Elevation)
+            val cx = wF / 2f
             val isPr = activity?.isPr == true
-            val badgeAccent = if (isPr) android.graphics.Color.parseColor("#F59E0B") else accentColor
+            val badgeAccent = if (isPr) android.graphics.Color.parseColor("#F59E0B") else limeColor
 
-            // Circular Sunburst Icon with fine radiating rays
-            val medalCy = 500f
-            val medalR = 86f
+            // Soft halo behind medal
+            val medalCy = 460f
+            val medalR = 92f
+            if (!isTransparent) {
+                val halo = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    shader = RadialGradient(
+                        cx, medalCy, medalR * 2.4f,
+                        android.graphics.Color.argb(65, android.graphics.Color.red(badgeAccent), android.graphics.Color.green(badgeAccent), android.graphics.Color.blue(badgeAccent)),
+                        android.graphics.Color.TRANSPARENT,
+                        Shader.TileMode.CLAMP
+                    )
+                }
+                canvas.drawCircle(cx, medalCy, medalR * 2.4f, halo)
+            }
+
+            // Outer dashed/ray sunburst
             val rayPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = badgeAccent
-                strokeWidth = 4f
+                strokeWidth = 5f
                 strokeCap = Paint.Cap.ROUND
                 if (isTransparent) setShadowLayer(8f, 0f, 2f, shadowColor)
             }
             for (i in 0 until 12) {
                 val angle = Math.toRadians((i * 30).toDouble())
-                val r1 = medalR + 22f
-                val r2 = medalR + 50f
+                val r1 = medalR + 24f
+                val r2 = medalR + 54f
                 canvas.drawLine(
                     cx + (cos(angle) * r1).toFloat(),
                     medalCy + (sin(angle) * r1).toFloat(),
@@ -360,6 +433,11 @@ private fun renderStickerBitmap(
                     rayPaint
                 )
             }
+            val circleFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = android.graphics.Color.argb(if (isTransparent) 130 else 36, android.graphics.Color.red(badgeAccent), android.graphics.Color.green(badgeAccent), android.graphics.Color.blue(badgeAccent))
+            }
+            canvas.drawCircle(cx, medalCy, medalR, circleFill)
+
             val circleStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = if (isPr) badgeAccent else whiteColor
                 style = Paint.Style.STROKE
@@ -369,11 +447,11 @@ private fun renderStickerBitmap(
             canvas.drawCircle(cx, medalCy, medalR, circleStroke)
 
             val centerIconText = if (isPr) "★" else "lh"
-            val centerIconSize = if (isPr) 82f else 68f
+            val centerIconSize = if (isPr) 86f else 72f
             canvas.drawText(
                 centerIconText,
                 cx,
-                medalCy + (if (isPr) 28f else 22f),
+                medalCy + (if (isPr) 30f else 24f),
                 makeTextPaint(badgeAccent, centerIconSize, bold = true, align = Paint.Align.CENTER)
             )
 
@@ -386,7 +464,6 @@ private fun renderStickerBitmap(
                 else -> String.format(Locale.US, "%.2f KM", rawDist)
             }
 
-            // Badge label: strictly honest (no "PR" if isPr == false)
             val sportTag = when (activity?.sportType?.lowercase(Locale.getDefault())) {
                 "trail_run" -> "TRAIL RUN"
                 "cycling" -> "CYCLING"
@@ -395,91 +472,81 @@ private fun renderStickerBitmap(
                 "swim" -> "SWIM"
                 "strength" -> "STRENGTH"
                 "run" -> "RUN"
-                else -> null
+                else -> "SESSION"
             }
-            val badgeLabel = if (isPr) {
-                "PR · PERSONAL RECORD"
-            } else {
-                if (sportTag != null) "$distHero $sportTag" else "SESSION DONE"
-            }
+            val badgeLabel = if (isPr) "PR · PERSONAL RECORD" else "$distHero · $sportTag"
             canvas.drawText(
                 badgeLabel,
                 cx,
-                710f,
-                makeTextPaint(badgeAccent, 38f, bold = true, align = Paint.Align.CENTER).apply { letterSpacing = 0.2f }
+                675f,
+                makeTextPaint(badgeAccent, 36f, bold = true, align = Paint.Align.CENTER).apply { letterSpacing = 0.22f }
             )
 
-            // Distance label
-            canvas.drawText(distHero, cx, 855f, makeTextPaint(whiteColor, 108f, bold = true, align = Paint.Align.CENTER))
+            canvas.drawText(distHero, cx, 830f, makeTextPaint(whiteColor, 114f, bold = true, align = Paint.Align.CENTER))
 
-            // Huge Total Time
             val durStr = formatStickerDuration(activity?.durationSec ?: 0)
-            canvas.drawText(durStr, cx, 1085f, makeTextPaint(whiteColor, 200f, bold = true, align = Paint.Align.CENTER))
-            canvas.drawText("TOTAL WAKTU", cx, 1148f, makeTextPaint(mutedColor, 34f, bold = true, align = Paint.Align.CENTER).apply { letterSpacing = 0.16f })
+            canvas.drawText(durStr, cx, 1060f, makeTextPaint(whiteColor, 206f, bold = true, align = Paint.Align.CENTER))
+            canvas.drawText("TOTAL WAKTU", cx, 1126f, makeTextPaint(mutedColor, 34f, bold = true, align = Paint.Align.CENTER).apply { letterSpacing = 0.18f })
 
-            // Pace + Elevation
             val paceStr = formatStickerPace(activity?.avgPaceSecPerKm)
             val elevStr = activity?.elevationGainM?.let { String.format(Locale.US, "+%.0f m EG", it) } ?: ""
             val subLine = if (elevStr.isNotBlank()) "$paceStr   ·   $elevStr" else paceStr
-            canvas.drawText(subLine, cx, 1290f, makeTextPaint(whiteColor, 54f, bold = true, align = Paint.Align.CENTER))
+            canvas.drawText(subLine, cx, 1255f, makeTextPaint(whiteColor, 54f, bold = true, align = Paint.Align.CENTER))
 
-            // Thin horizontal accent rule
-            canvas.drawLine(cx - 180f, 1385f, cx + 180f, 1385f, dividerPaint)
+            val seed = activity?.title ?: distHero
+            drawElevationSparkline(
+                canvas,
+                RectF(padX + 40f, 1320f, wF - padX - 40f, 1465f),
+                badgeAccent,
+                android.graphics.Color.argb(38, android.graphics.Color.red(badgeAccent), android.graphics.Color.green(badgeAccent), android.graphics.Color.blue(badgeAccent)),
+                seed, activity?.routePoints.orEmpty())
 
-            // Brand logo centered cleanly at bottom
-            drawLogo(centerX = cx, leftX = null, topY = 1480f, targetHeight = 68f)
+            drawLogo(centerX = cx, leftX = null, topY = 1545f, targetHeight = 66f)
         }
 
-        1 -> { // Splits / Pemisahan KM (Strava-style Clean Bars)
-            drawLogo(centerX = null, leftX = padX, topY = 165f, targetHeight = 56f)
+        1 -> { // Splits / Pemisahan KM (Gradient Bars + Highlight Tercepat)
+            drawLogo(centerX = null, leftX = padX, topY = 145f, targetHeight = 56f)
 
-            val title = ellipsizeText(activity?.title ?: "Splits Pace / km", makeTextPaint(whiteColor, 62f), contentW)
-            canvas.drawText(title, padX, 340f, makeTextPaint(whiteColor, 62f, bold = true))
+            val cleanTitle = toTitleCaseSticker(activity?.title ?: "Splits Pace / km")
+            val title = ellipsizeText(cleanTitle, makeTextPaint(whiteColor, 64f), contentW)
+            canvas.drawText(title, padX, 325f, makeTextPaint(whiteColor, 64f, bold = true))
             val subMeta = listOfNotNull(
                 activity?.activityDate?.take(10),
                 activity?.distanceKm?.let { String.format(Locale.US, "%.2f km", it) },
                 activity?.avgPaceSecPerKm?.let { "Avg ${formatStickerPace(it)}" }
             ).joinToString("  ·  ")
-            canvas.drawText(subMeta, padX, 405f, makeTextPaint(mutedColor, 36f, bold = false))
-            canvas.drawLine(padX, 455f, width - padX, 455f, dividerPaint)
+            canvas.drawText(subMeta, padX, 392f, makeTextPaint(mutedColor, 36f, bold = false))
+            canvas.drawLine(padX, 442f, wF - padX, 442f, dividerPaint)
 
             val splits = activity?.splitsJson.orEmpty().take(12)
             if (splits.isEmpty()) {
-                canvas.drawText(
-                    "Belum ada data splits per km.",
-                    padX, 600f, makeTextPaint(mutedColor, 42f, bold = false)
-                )
+                canvas.drawText("Belum ada data splits per km.", padX, 600f, makeTextPaint(mutedColor, 42f, bold = false))
             } else {
-                // Header columns
-                canvas.drawText("KM", padX, 535f, makeTextPaint(mutedColor, 30f, bold = true))
-                canvas.drawText("PACE", width - padX, 535f, makeTextPaint(mutedColor, 30f, bold = true, align = Paint.Align.RIGHT))
+                canvas.drawText("KM", padX, 515f, makeTextPaint(mutedColor, 30f, bold = true).apply { letterSpacing = 0.14f })
+                canvas.drawText("PACE", wF - padX, 515f, makeTextPaint(mutedColor, 30f, bold = true, align = Paint.Align.RIGHT).apply { letterSpacing = 0.14f })
 
-                // Fastest pace (smallest duration/pace) = LONGEST bar (100%)
                 val durations = splits.map { (it.durationSec ?: it.paceSec ?: 300).coerceAtLeast(1) }
                 val fastest = durations.minOrNull() ?: 240
                 val slowest = durations.maxOrNull() ?: fastest
                 val spread = (slowest - fastest).coerceAtLeast(1)
 
-                val kmColW = 108f
-                val paceColW = 210f // dedicated right column so "10:05/km" never clips
+                val kmColW = 104f
+                val paceColW = 220f
                 val barStartX = padX + kmColW
-                val barMaxW = (width - padX - paceColW) - barStartX
+                val barMaxW = (wF - padX - paceColW) - barStartX
 
-                val barMainPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = if (isTeal) android.graphics.Color.WHITE else android.graphics.Color.parseColor("#00BFA5")
-                    if (isTransparent) setShadowLayer(8f, 0f, 2f, shadowColor)
-                }
                 val barTrackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = if (isTransparent) android.graphics.Color.argb(65, 255, 255, 255) else android.graphics.Color.argb(38, 255, 255, 255)
+                    color = if (isTransparent) android.graphics.Color.argb(95, 0, 0, 0) else android.graphics.Color.argb(38, 255, 255, 255)
                 }
 
-                val rowStep = if (splits.size > 10) 86f else 98f
-                val barH = 44f
-                val startY = 585f
+                val rowStep = if (splits.size > 10) 86f else 102f
+                val barH = 48f
+                val startY = 562f
 
                 splits.forEachIndexed { idx, split ->
                     val y = startY + idx * rowStep
                     val dur = durations[idx]
+                    val isFastest = dur == fastest && splits.size > 1
                     val normalizedFastest = if (slowest == fastest) 1f else {
                         1f - ((dur - fastest).toFloat() / spread.toFloat())
                     }
@@ -490,54 +557,98 @@ private fun renderStickerBitmap(
                     canvas.drawText(
                         "${split.km ?: (idx + 1)}",
                         padX,
-                        y + 34f,
-                        makeTextPaint(whiteColor, 40f, bold = true)
+                        y + 36f,
+                        makeTextPaint(if (isFastest) limeColor else whiteColor, 40f, bold = true)
                     )
-                    // Subtle track + bar
-                    canvas.drawRoundRect(RectF(barStartX, y, barStartX + barMaxW, y + barH), 14f, 14f, barTrackPaint)
-                    canvas.drawRoundRect(RectF(barStartX, y, barStartX + barW, y + barH), 14f, 14f, barMainPaint)
 
-                    // Right-aligned pace text in dedicated column (no clipping ever)
+                    // Track + gradient bar
+                    canvas.drawRoundRect(RectF(barStartX, y, barStartX + barMaxW, y + barH), 24f, 24f, barTrackPaint)
+                    val barPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        shader = LinearGradient(
+                            barStartX, y, barStartX + barW, y,
+                            if (isFastest) android.graphics.Color.parseColor("#65A30D") else if (isTeal) android.graphics.Color.parseColor("#5EEAD4") else android.graphics.Color.parseColor("#0D9488"),
+                            if (isFastest) limeColor else whiteColor,
+                            Shader.TileMode.CLAMP
+                        )
+                        if (isTransparent) setShadowLayer(8f, 0f, 2f, shadowColor)
+                    }
+                    canvas.drawRoundRect(RectF(barStartX, y, barStartX + barW, y + barH), 24f, 24f, barPaint)
+
+                    // Pace label
                     canvas.drawText(
                         formatStickerPace(dur),
-                        width - padX,
-                        y + 34f,
-                        makeTextPaint(whiteColor, 38f, bold = true, align = Paint.Align.RIGHT)
+                        wF - padX,
+                        y + 36f,
+                        makeTextPaint(if (isFastest) limeColor else whiteColor, 38f, bold = true, align = Paint.Align.RIGHT)
+                    )
+                }
+
+                // Footer note for fastest split
+                if (splits.size > 1) {
+                    val fastIdx = durations.indexOf(fastest)
+                    drawPill(
+                        padX,
+                        1560f,
+                        "Tercepat: KM ${splits[fastIdx].km ?: (fastIdx + 1)} (${formatStickerPace(fastest)})",
+                        android.graphics.Color.argb(if (isTransparent) 190 else 55, 163, 230, 53),
+                        whiteColor,
+                        30f
                     )
                 }
             }
         }
 
-        2 -> { // Ringkasan Aktivitas (Editorial Stat Grid)
-            drawLogo(centerX = null, leftX = padX, topY = 170f, targetHeight = 60f)
+        2 -> { // Ringkasan Aktivitas (Editorial Poster + Elevation Silhouette)
+            drawLogo(centerX = null, leftX = padX, topY = 148f, targetHeight = 58f)
 
-            val title = ellipsizeText(activity?.title ?: "Aktivitas", makeTextPaint(whiteColor, 66f), contentW)
-            canvas.drawText(title, padX, 420f, makeTextPaint(whiteColor, 66f, bold = true))
+            val sportBadge = when (activity?.sportType?.lowercase(Locale.getDefault())) {
+                "trail_run" -> "TRAIL RUN"
+                "cycling" -> "CYCLING"
+                "hike" -> "HIKE"
+                "walk" -> "WALK"
+                "swim" -> "SWIM"
+                "strength" -> "STRENGTH"
+                else -> "RUN"
+            }
+            val pillRightPaint = makeTextPaint(limeColor, 26f, bold = true)
+            val pillW = pillRightPaint.measureText(sportBadge) + 44f
+            drawPill(
+                wF - padX - pillW,
+                148f,
+                sportBadge,
+                android.graphics.Color.argb(if (isTransparent) 180 else 44, 163, 230, 53),
+                if (isTransparent) whiteColor else limeColor,
+                26f
+            )
+
+            val cleanTitle = toTitleCaseSticker(activity?.title ?: "Aktivitas")
+            val title = ellipsizeText(cleanTitle, makeTextPaint(whiteColor, 68f), contentW)
+            canvas.drawText(title, padX, 375f, makeTextPaint(whiteColor, 68f, bold = true))
             canvas.drawText(
                 activity?.activityDate?.take(10) ?: "",
-                padX, 490f, makeTextPaint(mutedColor, 38f, bold = false)
+                padX, 442f, makeTextPaint(mutedColor, 38f, bold = false)
             )
 
             // Hero Distance
             canvas.drawText(
                 String.format(Locale.US, "%.2f", activity?.distanceKm ?: 0.0),
-                padX, 745f, makeTextPaint(whiteColor, 220f, bold = true)
+                padX, 710f, makeTextPaint(whiteColor, 230f, bold = true)
             )
-            canvas.drawText("KILOMETER", padX + 6f, 815f, makeTextPaint(accentColor, 38f, bold = true).apply { letterSpacing = 0.2f })
+            canvas.drawText("KILOMETER", padX + 6f, 778f, makeTextPaint(limeColor, 38f, bold = true).apply { letterSpacing = 0.22f })
 
-            // Editorial 2x2 Grid with thin dividers (no gray inner box)
-            val gridTop = 920f
-            val rowH = 220f
-            val midX = width / 2f + 16f
+            // Editorial 2x2 Grid
+            val gridTop = 875f
+            val rowH = 215f
+            val midX = wF / 2f + 16f
 
-            canvas.drawLine(padX, gridTop, width - padX, gridTop, dividerPaint)
-            canvas.drawLine(padX, gridTop + rowH, width - padX, gridTop + rowH, dividerPaint)
-            canvas.drawLine(padX, gridTop + rowH * 2, width - padX, gridTop + rowH * 2, dividerPaint)
+            canvas.drawLine(padX, gridTop, wF - padX, gridTop, dividerPaint)
+            canvas.drawLine(padX, gridTop + rowH, wF - padX, gridTop + rowH, dividerPaint)
+            canvas.drawLine(padX, gridTop + rowH * 2, wF - padX, gridTop + rowH * 2, dividerPaint)
             canvas.drawLine(midX - 24f, gridTop + 26f, midX - 24f, gridTop + rowH * 2 - 26f, dividerPaint)
 
             fun drawStatCell(x: Float, y: Float, label: String, value: String) {
-                canvas.drawText(label, x, y + 66f, makeTextPaint(mutedColor, 32f, bold = true).apply { letterSpacing = 0.14f })
-                canvas.drawText(value, x, y + 150f, makeTextPaint(whiteColor, 72f, bold = true))
+                canvas.drawText(label, x, y + 66f, makeTextPaint(mutedColor, 30f, bold = true).apply { letterSpacing = 0.16f })
+                canvas.drawText(value, x, y + 148f, makeTextPaint(whiteColor, 72f, bold = true))
             }
 
             drawStatCell(padX, gridTop, "DURASI", formatStickerDuration(activity?.durationSec ?: 0))
@@ -545,51 +656,63 @@ private fun renderStickerBitmap(
             drawStatCell(padX, gridTop + rowH, "ELEVASI", activity?.elevationGainM?.let { String.format(Locale.US, "+%.0f m", it) } ?: "-")
             drawStatCell(midX, gridTop + rowH, "AVG HR", activity?.avgHr?.let { "$it bpm" } ?: "-")
 
-            // Gear Pill (with ellipsis safety)
+            // Gear Pill
             activity?.gear?.name?.takeIf { it.isNotBlank() }?.let { gearName ->
-                val gearText = "Gear: $gearName"
-                val gearPaint = makeTextPaint(whiteColor, 36f, bold = true)
-                val maxPillTextW = contentW - 88f
-                val safeGear = ellipsizeText(gearText, gearPaint, maxPillTextW)
-                val textW = gearPaint.measureText(safeGear)
-                val pillTop = 1440f
-                val pillRect = RectF(padX, pillTop, padX + textW + 64f, pillTop + 82f)
-                val pillBg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = if (isTeal) android.graphics.Color.argb(50, 255, 255, 255)
-                    else android.graphics.Color.argb(if (isTransparent) 130 else 48, 0, 191, 165)
-                }
-                canvas.drawRoundRect(pillRect, 41f, 41f, pillBg)
-                canvas.drawText(safeGear, padX + 32f, pillTop + 53f, gearPaint)
+                val gearText = ellipsizeText("Gear: $gearName", makeTextPaint(whiteColor, 34f), contentW - 80f)
+                drawPill(
+                    padX,
+                    1365f,
+                    gearText,
+                    if (isTeal) android.graphics.Color.argb(56, 255, 255, 255)
+                    else android.graphics.Color.argb(if (isTransparent) 165 else 46, 45, 212, 191),
+                    whiteColor,
+                    34f
+                )
             }
+
+            // Elevation silhouette filling empty space above footer
+            drawElevationSparkline(
+                canvas,
+                RectF(padX, 1495f, wF - padX, 1675f),
+                limeColor,
+                android.graphics.Color.argb(40, 163, 230, 53),
+                cleanTitle, activity?.routePoints.orEmpty())
         }
 
-        else -> { // Weekly Recap
-            drawLogo(centerX = null, leftX = padX, topY = 170f, targetHeight = 60f)
+        else -> { // Mingguan / Weekly Recap (Progress Bar + Silhouette)
+            drawLogo(centerX = null, leftX = padX, topY = 148f, targetHeight = 58f)
 
             val recap = weeklyRecap
-            canvas.drawText("WEEKLY RECAP", padX, 410f, makeTextPaint(accentColor, 40f, bold = true).apply { letterSpacing = 0.2f })
+            drawPill(
+                padX,
+                290f,
+                "REKAP MINGGUAN",
+                android.graphics.Color.argb(if (isTransparent) 180 else 44, 163, 230, 53),
+                if (isTransparent) whiteColor else limeColor,
+                28f
+            )
             canvas.drawText(
                 "${recap?.periodStart ?: "-"}  —  ${recap?.periodEnd ?: "-"}",
-                padX, 475f, makeTextPaint(mutedColor, 36f, bold = false)
+                padX, 412f, makeTextPaint(mutedColor, 36f, bold = false)
             )
 
             canvas.drawText(
                 String.format(Locale.US, "%.1f", recap?.totalDistanceKm ?: 0.0),
-                padX, 725f, makeTextPaint(whiteColor, 220f, bold = true)
+                padX, 685f, makeTextPaint(whiteColor, 230f, bold = true)
             )
-            canvas.drawText("TOTAL KM MINGGU INI", padX + 6f, 795f, makeTextPaint(accentColor, 36f, bold = true).apply { letterSpacing = 0.16f })
+            canvas.drawText("TOTAL KM MINGGU INI", padX + 6f, 755f, makeTextPaint(limeColor, 36f, bold = true).apply { letterSpacing = 0.18f })
 
-            val gridTop = 890f
+            val gridTop = 845f
             val rowH = 215f
-            val midX = width / 2f + 16f
+            val midX = wF / 2f + 16f
 
-            canvas.drawLine(padX, gridTop, width - padX, gridTop, dividerPaint)
-            canvas.drawLine(padX, gridTop + rowH, width - padX, gridTop + rowH, dividerPaint)
-            canvas.drawLine(padX, gridTop + rowH * 2, width - padX, gridTop + rowH * 2, dividerPaint)
+            canvas.drawLine(padX, gridTop, wF - padX, gridTop, dividerPaint)
+            canvas.drawLine(padX, gridTop + rowH, wF - padX, gridTop + rowH, dividerPaint)
+            canvas.drawLine(padX, gridTop + rowH * 2, wF - padX, gridTop + rowH * 2, dividerPaint)
             canvas.drawLine(midX - 24f, gridTop + 26f, midX - 24f, gridTop + rowH * 2 - 26f, dividerPaint)
 
             fun drawStatCell(x: Float, y: Float, label: String, value: String) {
-                canvas.drawText(label, x, y + 66f, makeTextPaint(mutedColor, 32f, bold = true).apply { letterSpacing = 0.14f })
+                canvas.drawText(label, x, y + 66f, makeTextPaint(mutedColor, 30f, bold = true).apply { letterSpacing = 0.16f })
                 canvas.drawText(value, x, y + 148f, makeTextPaint(whiteColor, 72f, bold = true))
             }
 
@@ -598,30 +721,177 @@ private fun renderStickerBitmap(
             drawStatCell(padX, gridTop + rowH, "SESI", "${recap?.sessionCount ?: 0} sesi")
             drawStatCell(midX, gridTop + rowH, "STREAK", "${recap?.streakDays ?: 0} hari")
 
-            // Plan Adherence Badge
-            val adherenceText = "Kepatuhan Plan: ${recap?.planAdherencePct?.let { "$it%" } ?: "-"}"
-            val badgePaint = makeTextPaint(whiteColor, 40f, bold = true)
-            val badgeW = badgePaint.measureText(adherenceText) + 76f
-            val badgeTop = 1410f
-            val badgeBg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = if (isTeal) android.graphics.Color.argb(60, 255, 255, 255)
-                else android.graphics.Color.argb(if (isTransparent) 150 else 58, 0, 191, 165)
+            // Adherence card with visual progress bar
+            val adherencePct = (recap?.planAdherencePct ?: 0).coerceIn(0, 100)
+            val cardTop = 1350f
+            val cardRect = RectF(padX, cardTop, wF - padX, cardTop + 128f)
+            val cardBg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = if (isTransparent) android.graphics.Color.argb(150, 0, 0, 0) else android.graphics.Color.argb(38, 255, 255, 255)
             }
-            canvas.drawRoundRect(RectF(padX, badgeTop, padX + badgeW, badgeTop + 88f), 44f, 44f, badgeBg)
-            canvas.drawText(adherenceText, padX + 38f, badgeTop + 57f, badgePaint)
+            canvas.drawRoundRect(cardRect, 28f, 28f, cardBg)
+            canvas.drawText("KEPATUHAN PLAN", padX + 34f, cardTop + 52f, makeTextPaint(mutedColor, 28f, bold = true).apply { letterSpacing = 0.14f })
+            canvas.drawText("${recap?.planAdherencePct?.let { "$it%" } ?: "-"}", wF - padX - 34f, cardTop + 54f, makeTextPaint(limeColor, 38f, bold = true, align = Paint.Align.RIGHT))
+
+            val barLeft = padX + 34f
+            val barRight = wF - padX - 34f
+            val barTopY = cardTop + 78f
+            val barTrack = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.argb(55, 255, 255, 255) }
+            val barFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = limeColor }
+            canvas.drawRoundRect(RectF(barLeft, barTopY, barRight, barTopY + 22f), 11f, 11f, barTrack)
+            val fillRight = barLeft + (barRight - barLeft) * (adherencePct / 100f)
+            if (fillRight > barLeft + 4f) {
+                canvas.drawRoundRect(RectF(barLeft, barTopY, fillRight, barTopY + 22f), 11f, 11f, barFill)
+            }
+
+            // Silhouette accent below card
+            drawElevationSparkline(
+                canvas,
+                RectF(padX, 1525f, wF - padX, 1680f),
+                accentColor,
+                android.graphics.Color.argb(36, android.graphics.Color.red(accentColor), android.graphics.Color.green(accentColor), android.graphics.Color.blue(accentColor)),
+                "${recap?.periodStart}_${recap?.totalDistanceKm}", activity?.routePoints.orEmpty())
         }
     }
 
-    // 5. Crisp, readable Footer
+    // 5. Crisp Footer
     val footerColor = if (isTransparent) android.graphics.Color.WHITE else mutedColor
     canvas.drawText(
         "Personal Endurance & Trail Coach",
-        width / 2f,
+        wF / 2f,
         1775f,
-        makeTextPaint(footerColor, 34f, bold = false, align = Paint.Align.CENTER)
+        makeTextPaint(footerColor, 32f, bold = false, align = Paint.Align.CENTER).apply { letterSpacing = 0.08f }
     )
 
     return bmp
+}
+private fun toTitleCaseSticker(raw: String): String {
+    return raw.trim()
+        .split(Regex("\\s+"))
+        .filter { it.isNotBlank() }
+        .joinToString(" ") { word ->
+            if (word.length <= 3 && word.all { it.isLetter() && it.lowercase() in setOf("3x", "2x", "km", "hr") }) word
+            else word.lowercase().replaceFirstChar { it.uppercase() }
+        }
+}
+
+private fun drawElevationSparkline(
+    canvas: Canvas,
+    rect: RectF,
+    strokeColor: Int,
+    fillColor: Int,
+    seed: String,
+    routePoints: List<com.zulfikar.coachapp.data.remote.RoutePointDto> = emptyList()
+) {
+    if (routePoints.size < 2) return
+
+    val hasElevation = routePoints.count { it.ele != null } >= 2
+    val gap = 24f
+    val mapRect = if (hasElevation) {
+        RectF(rect.left, rect.top, rect.left + (rect.width() * 0.42f), rect.bottom)
+    } else {
+        rect
+    }
+    val elevRect = if (hasElevation) {
+        RectF(mapRect.right + gap, rect.top, rect.right, rect.bottom)
+    } else {
+        null
+    }
+
+    // 1. Siluet rute peta GPX asli (dengan koreksi rasio cos(lat))
+    val avgLatRad = Math.toRadians(routePoints.map { it.lat }.average())
+    val lonScale = kotlin.math.cos(avgLatRad).coerceAtLeast(0.1)
+    val minX = routePoints.minOf { it.lon * lonScale }
+    val maxX = routePoints.maxOf { it.lon * lonScale }
+    val minY = routePoints.minOf { it.lat }
+    val maxY = routePoints.maxOf { it.lat }
+    val spanX = (maxX - minX).coerceAtLeast(1e-6)
+    val spanY = (maxY - minY).coerceAtLeast(1e-6)
+    val pad = 6f
+    val availW = (mapRect.width() - pad * 2f).coerceAtLeast(1f)
+    val availH = (mapRect.height() - pad * 2f).coerceAtLeast(1f)
+    val scale = minOf(availW / spanX, availH / spanY)
+    val drawW = (spanX * scale).toFloat()
+    val drawH = (spanY * scale).toFloat()
+    val offsetX = mapRect.left + (mapRect.width() - drawW) / 2f
+    val offsetY = mapRect.top + (mapRect.height() - drawH) / 2f
+
+    val mapPath = android.graphics.Path()
+    var startX = 0f; var startY = 0f
+    var endX = 0f; var endY = 0f
+    routePoints.forEachIndexed { idx, pt ->
+        val x = offsetX + (((pt.lon * lonScale) - minX) * scale).toFloat()
+        val y = offsetY + drawH - ((pt.lat - minY) * scale).toFloat()
+        if (idx == 0) {
+            mapPath.moveTo(x, y)
+            startX = x; startY = y
+        } else {
+            mapPath.lineTo(x, y)
+            endX = x; endY = y
+        }
+    }
+    val mapStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = strokeColor
+        style = Paint.Style.STROKE
+        strokeWidth = 5.5f
+        strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
+    }
+    canvas.drawPath(mapPath, mapStroke)
+
+    val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    dotPaint.color = android.graphics.Color.WHITE
+    canvas.drawCircle(startX, startY, 6f, dotPaint)
+    dotPaint.color = strokeColor
+    canvas.drawCircle(endX, endY, 6.5f, dotPaint)
+
+    // 2. Profil elevasi asli dari GPX
+    if (elevRect != null) {
+        val eles = routePoints.mapNotNull { it.ele }
+        val minEle = eles.minOrNull() ?: 0.0
+        val maxEle = eles.maxOrNull() ?: minEle
+        val eleRange = (maxEle - minEle).coerceAtLeast(1.0)
+        val ePadY = 10f
+        val eUsableH = (elevRect.height() - ePadY * 2f).coerceAtLeast(1f)
+
+        val linePath = android.graphics.Path()
+        val fillPath = android.graphics.Path()
+        eles.forEachIndexed { idx, ele ->
+            val x = elevRect.left + (idx.toFloat() / (eles.size - 1).coerceAtLeast(1)) * elevRect.width()
+            val y = elevRect.bottom - ePadY - (((ele - minEle) / eleRange).toFloat() * eUsableH)
+            if (idx == 0) {
+                linePath.moveTo(x, y)
+                fillPath.moveTo(x, elevRect.bottom)
+                fillPath.lineTo(x, y)
+            } else {
+                linePath.lineTo(x, y)
+                fillPath.lineTo(x, y)
+            }
+        }
+        fillPath.lineTo(elevRect.right, elevRect.bottom)
+        fillPath.close()
+
+        val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = fillColor
+            style = Paint.Style.FILL
+        }
+        val elevStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = strokeColor
+            style = Paint.Style.STROKE
+            strokeWidth = 4.5f
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+        }
+        canvas.drawPath(fillPath, fillPaint)
+        canvas.drawPath(linePath, elevStroke)
+
+        val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.argb(185, 255, 255, 255)
+            textSize = 22f
+            textAlign = Paint.Align.LEFT
+        }
+        canvas.drawText("${maxEle.toInt()}m", elevRect.left + 4f, elevRect.top + 22f, labelPaint)
+        canvas.drawText("${minEle.toInt()}m", elevRect.left + 4f, elevRect.bottom - 4f, labelPaint)
+    }
 }
 
 private fun ellipsizeText(text: String, paint: Paint, maxWidth: Float): String {
