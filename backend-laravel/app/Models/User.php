@@ -66,4 +66,9 @@ class User extends Authenticatable
     {
         return $this->hasMany(CoachMessage::class);
     }
+
+    public function athleteProfile()
+    {
+        return $this->hasOne(AthleteProfile::class);
+    }
 }

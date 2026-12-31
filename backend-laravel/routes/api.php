@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\ActivityController;
+use App\Http\Controllers\Api\AthleteProfileController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CheckinController;
 use App\Http\Controllers\Api\CoachController;
@@ -8,12 +9,14 @@ use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\GearController;
 use App\Http\Controllers\Api\GoalController;
 use App\Http\Controllers\Api\HealthSyncController;
+use App\Http\Controllers\Api\RegisterController;
 use App\Http\Controllers\Api\ScheduleController;
 use App\Http\Controllers\Api\StatsController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 Route::post('/login', [AuthController::class, 'login']);
+Route::post('/auth/register', RegisterController::class);
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/user', function (Request $request) {
@@ -27,6 +30,9 @@ Route::middleware('auth:sanctum')->group(function () {
     });
     Route::post('/logout', [AuthController::class, 'logout']);
 
+    Route::get('/profile', [AthleteProfileController::class, 'show']);
+    Route::put('/profile', [AthleteProfileController::class, 'update']);
+
     Route::get('/dashboard', [DashboardController::class, 'index']);
     Route::get('/goals', [GoalController::class, 'index']);
     Route::post('/goals', [GoalController::class, 'store']);
@@ -34,6 +40,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::delete('/goals/{goal}', [GoalController::class, 'destroy']);
     Route::post('/goals/{goal}/activate', [GoalController::class, 'activate']);
     Route::post('/goals/{goal}/upload-gpx', [GoalController::class, 'uploadGpx']);
+    Route::get('/goals/{goal}/gpx', [GoalController::class, 'downloadGpx']);
     Route::get('/goals/{goal}/race-plan', [GoalController::class, 'racePlan']);
     Route::get('/activities', [ActivityController::class, 'index']);
     Route::get('/activities/{activity}', [ActivityController::class, 'show']);

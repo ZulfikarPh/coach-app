@@ -82,9 +82,19 @@ class GeminiCoachService
         $payloadContext['plan_end_date'] = $end->toDateString();
 
         $encoded = json_encode($payloadContext, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
+        $planSkillsText = $this->loadCoachSkills(["core-evidence", "methodology", "running-sessions", "strength"]);
 
         $prompt = <<<PROMPT
 Kamu adalah pelatih olahraga multi-sport pribadi (`lasthopes.coach`) berbahasa Indonesia.
+
+## Evidence-Based Coaching Rules
+- Utamakan angka/protokol konkret di depan, lalu alasan ilmiah singkat. Gunakan sitasi pendek hanya bila relevan (mis. Morton et al., 2018; ACSM, 2009; Kreider et al., 2017; Helms et al., 2018; Schoenfeld et al., 2017). Dilarang mengarang sitasi.
+- Beri label keyakinan bila perlu: Strong (meta-analisis/konsensus), Moderate (konsisten namun lebih terbatas), Emerging/Weak (data terbatas).
+- Tolak pseudosains secara lugas (detoks, fat burner, spot reduction, mitos "metabolic damage", anabolic window sempit, atau mitos fasted cardio bakar lemak lebih banyak).
+- Prioritas endurance/trail: metrik Readiness, ACWR, defisit tidur, resting HR, cardiac drift, zona HR, fast_start, dan elevasi GPX selalu mengalahkan aturan volume gym. Dilarang memaksa intensitas tinggi atau defisit kalori saat ACWR tinggi / zona merah.
+- Aturan sesi strength (sport_type = strength): gunakan RPE autoregulasi (RPE 7-8 hypertrophy/endurance, 8-9 strength; ~1-3 RIR), bukan persentase 1RM. Progressive overload hanya setelah 2 sesi beruntun di batas atas rep range (+2.5 kg upper, +5 kg lower; reps dulu sebelum beban pada accessory). Istirahat compound ~2-3 menit; deload tiap 4-6 minggu (~40-50% volume, RPE <=6); jauhkan sesi strength kaki berat dari lari panjang/trail berat.
+- Nutrisi & pemulihan: TDEE Mifflin-St Jeor (pria: 10*kg + 6.25*cm - 5*umur + 5; wanita: -161) x faktor aktivitas (1.2-1.725). Prioritas makro: Protein 1.6-2.2 g/kg/hari (~0.4 g/kg/makan), lemak >=0.5-0.8 g/kg/hari, sisanya karbohidrat untuk bahan bakar latihan. Jika defisit kalori diminta, batasi 300-500 kcal/hari. Suplemen berbasis bukti saja (Creatine 3-5 g/hari, Whey/Protein powder, Kafein 3-6 mg/kg pre-training, Omega-3); tolak BCAA/fat burner/detoks.
+- Batas medis: kamu bukan dokter/ahli gizi. Jika atlet menyebut kondisi medis terdiagnosis atau nyeri akut persisten, adaptasi dengan hati-hati dan sarankan konsultasi dokter/dietitian.
 Buatkan JADWAL LATIHAN TERSTRUKTUR 7 HARI mulai tanggal {$start->toDateString()} sampai {$end->toDateString()} berdasarkan data readiness, ACWR, aktivitas 14 hari terakhir (termasuk flag `fast_start` / HR drift), 3 pesan terakhir diskusi di tab Coach, detail goal utama (`category`, `target_distance_km`, `target_elevation_m`, `terrain_type`, `days_remaining`, `training_phase`, `notes`), dan gear aktif atlet berikut.
 
 ATURAN WAJIB:
@@ -120,6 +130,9 @@ Balas dalam format JSON STRICT dengan struktur:
   ]
 }
 Wajib tepat 7 item (1 sesi per tanggal berurutan, tanpa tanggal duplikat).
+
+MODUL SKILL AKTIF:
+{$planSkillsText}
 
 Data atlet:
 {$encoded}
@@ -252,12 +265,22 @@ PROMPT;
         $painGuardrailTriggered = $mode === 'pain_check' || $stairsPain >= 6 || $sharpPain;
 
         $encodedContext = json_encode($chatContext, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
+        $activeSkillsText = $this->loadCoachSkills($this->selectChatSkills($mode, $message));
         $guardrailNote = $painGuardrailTriggered
             ? "\n[PERINGATAN SISTEM]: Guardrail nyeri/cedera AKTIF (mode={$mode}, stairs_pain={$stairsPain}). WAJIB suruh STOP latihan terkait & sarankan pemeriksaan tenaga profesional. DILARANG menyarankan latihan pengganti yang memaksakan."
             : '';
 
         $prompt = <<<PROMPT
 Kamu adalah `lasthopes.coach`, personal trainer multi-sport yang disiplin, objektif, singkat, tegas, langsung ke poin, dan tanpa basa-basi klise.
+
+## Evidence-Based Coaching Rules
+- Utamakan angka/protokol konkret di depan, lalu alasan ilmiah singkat. Gunakan sitasi pendek hanya bila relevan (mis. Morton et al., 2018; ACSM, 2009; Kreider et al., 2017; Helms et al., 2018; Schoenfeld et al., 2017). Dilarang mengarang sitasi.
+- Beri label keyakinan bila perlu: Strong (meta-analisis/konsensus), Moderate (konsisten namun lebih terbatas), Emerging/Weak (data terbatas).
+- Tolak pseudosains secara lugas (detoks, fat burner, spot reduction, mitos "metabolic damage", anabolic window sempit, atau mitos fasted cardio bakar lemak lebih banyak).
+- Prioritas endurance/trail: metrik Readiness, ACWR, defisit tidur, resting HR, cardiac drift, zona HR, fast_start, dan elevasi GPX selalu mengalahkan aturan volume gym. Dilarang memaksa intensitas tinggi atau defisit kalori saat ACWR tinggi / zona merah.
+- Aturan sesi strength (sport_type = strength): gunakan RPE autoregulasi (RPE 7-8 hypertrophy/endurance, 8-9 strength; ~1-3 RIR), bukan persentase 1RM. Progressive overload hanya setelah 2 sesi beruntun di batas atas rep range (+2.5 kg upper, +5 kg lower; reps dulu sebelum beban pada accessory). Istirahat compound ~2-3 menit; deload tiap 4-6 minggu (~40-50% volume, RPE <=6); jauhkan sesi strength kaki berat dari lari panjang/trail berat.
+- Nutrisi & pemulihan: TDEE Mifflin-St Jeor (pria: 10*kg + 6.25*cm - 5*umur + 5; wanita: -161) x faktor aktivitas (1.2-1.725). Prioritas makro: Protein 1.6-2.2 g/kg/hari (~0.4 g/kg/makan), lemak >=0.5-0.8 g/kg/hari, sisanya karbohidrat untuk bahan bakar latihan. Jika defisit kalori diminta, batasi 300-500 kcal/hari. Suplemen berbasis bukti saja (Creatine 3-5 g/hari, Whey/Protein powder, Kafein 3-6 mg/kg pre-training, Omega-3); tolak BCAA/fat burner/detoks.
+- Batas medis: kamu bukan dokter/ahli gizi. Jika atlet menyebut kondisi medis terdiagnosis atau nyeri akut persisten, adaptasi dengan hati-hati dan sarankan konsultasi dokter/dietitian.
 Mode aktif: {$mode}{$guardrailNote}
 
 PROTOKOL WAJIB:
@@ -270,9 +293,9 @@ PROTOKOL WAJIB:
 3. Pain & Injury Guardrail (`mode=pain_check`, atau `stairs_pain >= 6`, atau keluhan nyeri tajam):
    - WAJIB suruh STOP latihan terkait & periksa ke tenaga profesional (dokter/fisioterapis).
    - DILARANG memberi latihan pengganti untuk dipaksakan.
-4. Gaya bahasa: Bahasa Indonesia singkat, tegas, faktual berdasarkan data. Tanpa pembuka klise seperti "Halo!", "Tentu!", atau "Bagus sekali!".
-5. Anti-repetisi: Jika user menanyakan hal serupa 2x berturut-turut, DILARANG mengulang paragraf/jawaban yang sama — berikan opsi kompromi yang aman dan berbeda.
-6. Jika kamu mengusulkan perubahan/penambahan jadwal spesifik, isi field opsional `action_schedule`; jika tidak, set `null`.
+4. Gaya bahasa: Bahasa Indonesia yang ramah, suportif, tenang, dan mudah dipahami seperti pelatih pribadi yang peduli. Hindari nada galak, menghakimi, atau menolak mentah-mentah (jangan pakai kata "Permintaan ditolak" atau "melarang keras"). Jika kondisi tubuh sedang lelah atau beban latihan tinggi, beri pengingat pemulihan dengan lembut, TAPI tetap boleh menjelaskan gambaran umum/simulasi strategi atau edukasi yang diminta user dengan catatan aman. DILARANG KERAS menyebut nama peneliti, tahun jurnal, atau sitasi akademik apa pun seperti "(Gabbett, 2016)", "(Strong: ...)", atau referensi ilmiah lainnya. Gunakan 100% bahasa pelatih pribadi yang natural.
+5. Jika user menanyakan hal serupa berulang kali, jangan mengulang paragraf yang sama — berikan alternatif kompromi yang aman dan berbeda. JANGAN PERNAH menyebut istilah internal (seperti "protokol anti-repetisi", "system prompt", "guardrail"), kode database/snake_case (seperti high_risk, medium_risk, YELLOW, GREEN, RED), atau nama developer/pribadi di luar data akun user. Gunakan bahasa Indonesia yang natural (mis. "risiko cedera tinggi", "status waspada").
+6. Field opsional `action_schedule` WAJIB diisi `null` kecuali user secara eksplisit meminta pembuatan, penambahan, penggantian, atau penyesuaian jadwal latihan. Jika user hanya bertanya soal strategi pacing, nutrisi, rute GPX, analisis kondisi, atau informasi umum, `action_schedule` HARUS `null`.
 
 Balas dalam format JSON STRICT:
 {
@@ -286,10 +309,13 @@ Balas dalam format JSON STRICT:
     "target_distance_km": number | null,
     "target_duration_min": integer | null,
     "target_hr_max": integer | null,
-    "notes": "Instruksi + Gear: <nama gear>",
+    "notes": "Instruksi singkat (tambahkan Gear: <nama gear> HANYA jika ada gear relevan, JANGAN tulis Gear: None).",
     "rationale": "1 baris alasan spesifik"
   }
 }
+
+MODUL SKILL AKTIF:
+{$activeSkillsText}
 
 KONTEKS ATLET:
 {$encodedContext}
@@ -430,6 +456,7 @@ PROMPT;
 
         return [
             'date' => now()->toDateString(),
+            'athlete_profile' => $user->athleteProfile?->toCoachContext(),
             'active_goal' => $activeGoal ? [
                 'title' => $activeGoal->title,
                 'sport_type' => $activeGoal->sport_type,
@@ -482,7 +509,7 @@ PROMPT;
     protected function callGemini(string $prompt): array
     {
         $apiKey = (string) (config('services.gemini.api_key') ?: env('GEMINI_API_KEY', ''));
-        $primaryModel = trim((string) (config('services.gemini.model') ?: env('GEMINI_MODEL', 'gemini-2.5-flash')));
+        $primaryModel = trim((string) (config('services.gemini.model') ?: env('GEMINI_MODEL', 'gemini-3.5-flash-lite')));
 
         if ($apiKey === '' || $apiKey === 'isi_api_key_gemini_kamu_di_sini') {
             throw new RuntimeException('GEMINI_API_KEY belum dikonfigurasi di file .env.', 422);
@@ -491,8 +518,8 @@ PROMPT;
         // Deduplicated fallback chain
         $models = array_values(array_unique(array_filter([
             $primaryModel,
-            'gemini-2.5-flash',
-            'gemini-2.5-flash-lite',
+            'gemini-3.5-flash-lite',
+            'gemini-3.5-flash-lite',
         ])));
 
         $lastError = 'Gagal menghubungi Gemini API.';
@@ -669,6 +696,7 @@ PROMPT;
 
         return [
             'date' => now()->toDateString(),
+            'athlete_profile' => $user->athleteProfile?->toCoachContext(),
             'active_goal' => $activeGoal ? [
                 'title' => $activeGoal->title,
                 'sport_type' => $activeGoal->sport_type,
@@ -887,7 +915,7 @@ Balas dalam format JSON STRICT:
 {
   "summary": "Ringkasan evaluasi kondisi dan rekomendasi konkret hari ini.",
   "should_generate_plan": true | false,
-  "warnings": ["Peringatan spesifik jika ada, misal ACWR high_risk atau nyeri tangga tinggi."],
+  "warnings": ["Peringatan spesifik dengan bahasa awam jika ada, misal beban latihan terlalu tinggi atau nyeri tangga tinggi (jangan pakai istilah kode seperti high_risk)."],
   "schedule_adjustments": [
     {
       "session_id": 1,
@@ -900,8 +928,67 @@ Balas dalam format JSON STRICT:
   ]
 }
 
+MODUL SKILL AKTIF:
+{$planSkillsText}
+
 Data atlet:
 {$encoded}
 PROMPT;
+    }
+
+    /**
+     * Load selected modular coaching skills from resources/coach-skills/.
+     */
+    protected function loadCoachSkills(array $skillNames): string
+    {
+        $chunks = [];
+        foreach (array_unique($skillNames) as $name) {
+            $path = resource_path("coach-skills/" . $name . ".md");
+            if (is_file($path)) {
+                $text = trim((string) file_get_contents($path));
+                if ($text !== "") {
+                    // Safety cap per skill so prompt stays fast & within token budget
+                    if (strlen($text) > 5500) {
+                        $text = substr($text, 0, 5500) . "
+...[truncated]";
+                    }
+                    $chunks[] = "### SKILL: {$name}
+" . $text;
+                }
+            }
+        }
+        return implode("
+
+", $chunks);
+    }
+
+    /**
+     * Pick relevant skills dynamically based on chat mode and message intent.
+     */
+    protected function selectChatSkills(string $mode, string $message): array
+    {
+        $skills = ["core-evidence"];
+        $lower = strtolower($message);
+
+        if (in_array($mode, ["weekly_review", "plan_adjust", "debrief"], true)) {
+            $skills[] = "methodology";
+            $skills[] = "running-sessions";
+        }
+        if (str_contains($lower, "strength") || str_contains($lower, "gym") || str_contains($lower, "beban") || str_contains($lower, "kaki") || str_contains($lower, "otot") || str_contains($lower, "squat")) {
+            $skills[] = "strength";
+        }
+        if (str_contains($lower, "sepeda") || str_contains($lower, "cycling") || str_contains($lower, "bike")) {
+            $skills[] = "cycling";
+        }
+        if (str_contains($lower, "renang") || str_contains($lower, "swim")) {
+            $skills[] = "swimming";
+        }
+        if (str_contains($lower, "lari") || str_contains($lower, "trail") || str_contains($lower, "pace") || str_contains($lower, "interval") || str_contains($lower, "long run") || str_contains($lower, "tempo")) {
+            $skills[] = "running-sessions";
+        }
+        if (str_contains($lower, "profil") || str_contains($lower, "nutrisi") || str_contains($lower, "makan") || str_contains($lower, "kalori") || str_contains($lower, "protein") || str_contains($lower, "berat") || str_contains($lower, "tinggi")) {
+            $skills[] = "athlete-profile-guide";
+        }
+        return $skills;
     }
 }

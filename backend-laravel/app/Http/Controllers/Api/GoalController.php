@@ -251,6 +251,22 @@ class GoalController extends Controller
         ]);
     }
 
+    public function downloadGpx(Request $request, TrainingGoal $goal)
+    {
+        if ($goal->user_id !== $request->user()->id) {
+            abort(403, 'Akses ditolak.');
+        }
+        if (!$goal->gpx_path || !Storage::disk('public')->exists($goal->gpx_path)) {
+            return response()->json(['message' => 'File GPX belum tersedia di server.'], 404);
+        }
+        $content = Storage::disk('public')->get($goal->gpx_path);
+        $filename = $goal->gpx_filename ?: 'goal_route.gpx';
+        return response($content, 200, [
+            'Content-Type' => 'application/gpx+xml; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="' . addslashes($filename) . '"',
+        ]);
+    }
+
     public function racePlan(Request $request, TrainingGoal $goal): JsonResponse
     {
         if ($goal->user_id !== $request->user()->id) {
