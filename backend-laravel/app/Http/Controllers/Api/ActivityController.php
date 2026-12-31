@@ -222,6 +222,75 @@ class ActivityController extends Controller
     /**
      * @return array<string, mixed>
      */
+
+    /**
+     * @return array<int, array{lat: float, lon: float, ele: float|null}>
+     */
+    protected function extractRoutePoints(Activity $activity, int $maxPoints = 100): array
+    {
+        if ($activity->source !== "gpx" || empty($activity->raw_file_path)) {
+            return [];
+        }
+
+        $disk = null;
+        if (\Illuminate\Support\Facades\Storage::disk("local")->exists($activity->raw_file_path)) {
+            $disk = "local";
+        } elseif (\Illuminate\Support\Facades\Storage::disk("public")->exists($activity->raw_file_path)) {
+            $disk = "public";
+        } else {
+            return [];
+        }
+
+        $xmlContent = \Illuminate\Support\Facades\Storage::disk($disk)->get($activity->raw_file_path);
+        if (!$xmlContent) {
+            return [];
+        }
+
+        $prevUseErrors = libxml_use_internal_errors(true);
+        $xml = simplexml_load_string($xmlContent);
+        libxml_clear_errors();
+        libxml_use_internal_errors($prevUseErrors);
+
+        if ($xml === false) {
+            return [];
+        }
+
+        $pts = [];
+        $nodes = $xml->xpath("//*[local-name()=\"trkpt\"]") ?: [];
+        if (empty($nodes)) {
+            $nodes = $xml->xpath("//*[local-name()=\"rtept\"]") ?: [];
+        }
+
+        foreach ($nodes as $node) {
+            $attrs = $node->attributes();
+            if (!isset($attrs["lat"], $attrs["lon"])) {
+                continue;
+            }
+            $lat = (float) $attrs["lat"];
+            $lon = (float) $attrs["lon"];
+            $eleNodes = $node->xpath("./*[local-name()=\"ele\"]");
+            $ele = !empty($eleNodes) ? round((float) $eleNodes[0], 1) : null;
+            $pts[] = [
+                "lat" => round($lat, 6),
+                "lon" => round($lon, 6),
+                "ele" => $ele,
+            ];
+        }
+
+        $count = count($pts);
+        if ($count <= $maxPoints || $maxPoints < 2) {
+            return $pts;
+        }
+
+        $sampled = [];
+        $step = ($count - 1) / ($maxPoints - 1);
+        for ($i = 0; $i < $maxPoints; $i++) {
+            $idx = (int) round($i * $step);
+            $sampled[] = $pts[min($idx, $count - 1)];
+        }
+        return $sampled;
+    }
+
     protected function formatActivity(Activity $activity, bool $isPr): array
     {
         $first2kmHr = $activity->first_2km_avg_hr !== null ? (int) $activity->first_2km_avg_hr : null;
@@ -257,6 +326,7 @@ class ActivityController extends Controller
             'rpe' => $activity->rpe !== null ? (int) $activity->rpe : null,
             'fast_start_warning' => $first2kmHr !== null && $first2kmHr > ActivityImportService::FAST_START_HR_THRESHOLD,
             'splits_json' => $activity->splits_json ?? [],
+            'route_points' => $this->extractRoutePoints($activity),
             'hr_zone_breakdown' => $activity->hr_zone_breakdown ?? [],
             'notes' => $activity->notes,
             'debrief_notes' => $activity->debrief_notes,
